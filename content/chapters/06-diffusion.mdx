@@ -1,0 +1,49 @@
+import { WorkedExample, SelfCheck, Experiment } from '../components.mjs'
+
+export const meta = {
+  "slug": "diffusion",
+  "title": "Learning to remove noise",
+  "question": "How can predicting noise produce a new image?",
+  "track": "Generation → diffusion",
+  "diagram": "A signal term of 0.64 and a noise term of −0.36 add to 0.28.",
+  "example": "One forward-noise coordinate"
+}
+
+A diffusion model learns a family of denoising tasks indexed by noise level. Training can sample one level directly, while generation follows a sequence of updates.
+
+## Construct a noisy observation
+
+Combine a clean example with independent Gaussian noise. Scale the clean signal by the square root of the cumulative signal coefficient and the noise by the square root of its complement. For standardized independent inputs these squared coefficients keep the variance controlled. The timestep tells the network how much signal to expect.
+
+## Train on a known target
+
+For noise prediction, sample a clean example, a timestep and a noise vector. Add the noise using the forward equation, then compare the network’s predicted noise with the noise you actually sampled. The target is available during training. At generation time the original clean example is unknown and the model relies on statistical regularities learned from its training distribution.
+
+## Why a sampler takes steps
+
+The same noisy observation can be consistent with many clean images. Reverse updates move the sample through progressively less noisy distributions. A sampler’s step count, noise schedule and solver interact. Compare outputs at a fixed seed across several prompts before attributing a visible difference to one setting.
+
+<WorkedExample title={"One forward-noise coordinate"} formula={"xₜ = √āₜ · x₀ + √(1 − āₜ) · ε"}>
+
+Let x₀ = 0.8, ε = −0.6 and āₜ = 0.64. The noisy coordinate is 0.8 × 0.8 + 0.6 × (−0.6) = 0.28. If an oracle returns the exact ε, rearranging the equation recovers 0.8. At low signal levels that inversion also magnifies any prediction error.
+
+</WorkedExample>
+
+<Experiment kind="diffusion" title={"Mix signal and noise"} label={"Signal coefficient"} min={0} max={1} step={0.01} initial={0.64}>
+
+Keep x₀ = 0.8 and ε = −0.6 fixed. Change the cumulative signal coefficient āₜ.
+
+</Experiment>
+
+<SelfCheck question={"At āₜ = 0.01, what is the multiplier on an error in predicted noise when estimating x₀?"}>
+
+Its magnitude is √0.99 / √0.01 ≈ 9.95. A small noise prediction error can cause a much larger error in a single clean-sample estimate.
+
+</SelfCheck>
+
+## Glossary
+
+- **Noise schedule.** The choice of how the signal and noise coefficients vary over diffusion timesteps.
+- **Sampler.** The update rule that moves a sample through successive noise levels.
+
+<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2006.11239">Denoising Diffusion Probabilistic Models · Ho et al. ↗</a></p>

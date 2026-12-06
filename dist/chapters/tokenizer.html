@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="How does a string become numbers, and why does the split change cost, speed, and accuracy?">
+  <meta name="theme-color" content="#fafafa">
+  <title>Tokenization in depth · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="attention.html" aria-label="Previous chapter">‹</a>
+    <a class="turn" href="embeddings-and-retrieval.html" aria-label="Next chapter">›</a>
+    <a href="index.html#part-1">Foundations</a> / <span>Tokenization in depth</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#01-why-models-don-t-read-characters-or-words">01 — Why models don't read characters or words</a><a href="#02-explore-tokenization-like-tiktokenizer">02 — Explore tokenization like Tiktokenizer</a><a href="#03-inside-byte-pair-encoding-bpe-pre-tokenization">03 — Inside Byte-Pair Encoding (BPE) &amp; pre-tokenization</a><a href="#04-special-tokens-numbers-and-edge-cases">04 — Special tokens, numbers, and edge cases</a><a href="#05-from-token-ids-to-3d-embedding-space">05 — From token IDs to 3D embedding space</a><a href="#06-from-token-ids-to-training-batches-sliding-window">06 — From token IDs to training batches (sliding window)</a><a href="#07-why-tokenization-matters-in-production">07 — Why tokenization matters in production</a><a href="#08-bpe-vs-wordpiece-vs-unigram-lm">08 — BPE vs. WordPiece vs. Unigram LM</a><a href="#09-chat-templates-token-healing-glitch-tokens">09 — Chat templates, token healing &amp; glitch tokens</a><a href="#10-multilingual-fertility-vocabulary-surgery-tokenizer-free-models">10 — Multilingual fertility, vocabulary surgery &amp; tokenizer-free models</a><a href="#11-python-lab-code-object-object">11 — Python lab code (,[object Object],)</a>
+    <a href="#worked-example">Worked example</a>
+    
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">1794 words <span>·</span> AI in Depth <span>·</span> Chapter 03</p>
+    <h1>Tokenization in depth</h1>
+    <p class="dek">How does a string become numbers, and why does the split change cost, speed, and accuracy?</p>
+    <figure class="chapter-plate"><img src="../plates/tokenizer.svg" alt="A string is split into UTF-8 bytes, merged by BPE rules into token IDs, and mapped to vectors in embedding space." width="700" height="166"><figcaption>Fig. 03 · Comparing token counts and bits per token across encodings</figcaption></figure>
+    <p>When you send text to a language model, a few things happen before any answer comes back. Your text is cut into pieces, the pieces are turned into numbers, and the model builds its reply one piece at a time. Each of those steps decides something you will care about as an engineer: what a call costs, how long it takes, and why the same question can get two different answers.</p>
+<p>This lesson follows tokenization from raw bytes to embedding vectors. By the end you will be able to:</p>
+<ul>
+<li>see how a model splits your text, and estimate how many pieces a message costs</li>
+<li>trace how Byte-Pair Encoding (BPE) learns a subword vocabulary from frequencies</li>
+<li>explain why whitespace, numbers, and non-English text behave differently under a tokenizer</li>
+</ul>
+<figure style="margin:1.75rem 0"><div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;border:1px solid #8884"><iframe src="https://www.youtube.com/embed/zduSFxRajkE?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ" title="Let&#x27;s build the GPT Tokenizer — Andrej Karpathy" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen=""></iframe></div><figcaption style="font-size:.85rem;opacity:0.75;margin-top:.6rem">Video companion: <a href="https://youtu.be/zduSFxRajkE?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ">Let’s build the GPT Tokenizer · Andrej Karpathy ↗</a></figcaption></figure>
+<h2 id="01-why-models-don-t-read-characters-or-words"><a href="#01-why-models-don-t-read-characters-or-words">01 — Why models don&#x27;t read characters or words</a></h2>
+<p>A computer stores text as bytes, but neural networks operate on fixed-size vectors of numbers. Choosing the unit between bytes and vectors is a tradeoff:</p>
+<ul>
+<li><strong>Characters or raw bytes:</strong> Small vocabulary (256 byte values), so there are never unknown words—but every sentence becomes very long. Since self-attention cost grows quadratically with sequence length, reading character by character wastes context window and compute.</li>
+<li><strong>Whole words:</strong> Short sequences, but the vocabulary explodes. English alone has hundreds of thousands of forms (<code>run</code>, <code>running</code>, <code>ran</code>), plus typos, code identifiers, URLs, and every other language.</li>
+</ul>
+<p><strong>Subword tokenization</strong> sits in the middle. Common words (<code>the</code>, <code>coffee</code>) stay whole as single tokens, while rare words (<code>Unbelievable</code>, <code>microarchitecture</code>) split into reusable pieces (<code>Un</code>, <code>believ</code>, <code>able</code>).</p>
+<h2 id="02-explore-tokenization-like-tiktokenizer"><a href="#02-explore-tokenization-like-tiktokenizer">02 — Explore tokenization like Tiktokenizer</a></h2>
+<p>To build intuition, you can inspect real model vocabularies in <a href="https://tiktokenizer.vercel.app">Tiktokenizer</a> or experiment right here in the interactive workbench below. Switch between encodings (<code>o200k_base</code> for GPT-4o, <code>cl100k_base</code> for GPT-4, <code>r50k_base</code> for GPT-2), toggle whitespace symbols (<code>␣</code>), and wrap your prompt in chat template special tokens.</p>
+<div data-ai-widget="ch3-tokenizer"></div>
+<p>Notice three things immediately when you switch encodings on the same text:</p>
+<ul>
+<li><strong>Larger vocabularies compress better:</strong> <code>o200k_base</code> (200,000 tokens) keeps more whole words and code patterns intact than <code>cl100k_base</code> (100,000) or <code>r50k_base</code> (50,000).</li>
+<li><strong>Leading spaces attach to words:</strong> <code>&quot;␣world&quot;</code> is a single token, whereas <code>&quot;world&quot;</code> at the start of a line is a <em>different</em> token ID.</li>
+<li><strong>Whitespace indentation matters in code:</strong> <code>cl100k_base</code> and <code>o200k_base</code> merge runs of spaces (like 4-space Python indents) into a single token, whereas <code>r50k_base</code> emits one token per space.</li>
+</ul>
+<h2 id="03-inside-byte-pair-encoding-bpe-pre-tokenization"><a href="#03-inside-byte-pair-encoding-bpe-pre-tokenization">03 — Inside Byte-Pair Encoding (BPE) &amp; pre-tokenization</a></h2>
+<p>Most modern language models (including GPT, Llama, and Claude families) use <strong>Byte-Pair Encoding (BPE)</strong>—but they do <em>not</em> run BPE blindly over the entire raw string. First, a <strong>pre-tokenizer</strong> splits the text with a regular expression into isolated chunks:</p>
+<ol>
+<li><strong>Pre-tokenization (regex split):</strong> Contractions (<code>&#x27;s</code>, <code>&#x27;t</code>, <code>&#x27;re</code>), words with an optional leading space, numbers (typically capped at 1–3 digits via <code>\d{1,3}</code>), punctuation, and newlines are separated <em>before</em> merging. This prevents <code>&quot;dog.&quot;</code> and <code>&quot;dog!&quot;</code> from creating duplicate <code>&quot;dog.&quot;</code> / <code>&quot;dog!&quot;</code> tokens.</li>
+<li><strong>UTF-8 byte conversion:</strong> Each chunk is converted to raw <strong>UTF-8 bytes</strong> (base vocabulary of 256 byte values), guaranteeing zero out-of-vocabulary errors.</li>
+<li><strong>Iterative BPE merges:</strong> During vocabulary training, the algorithm counts every adjacent pair inside chunks, merges the most frequent pair into a new token ID, and repeats until reaching the target vocabulary size (50k–200k).</li>
+</ol>
+<p>Step through the BPE merge loop below on a tiny corpus (<code>low lower lowest</code>) to watch the <strong>pair frequencies</strong> and the <strong>D3.js merge tree</strong> update together at every step.</p>
+<div data-ai-widget="ch3-bpe"></div>
+<p>Once training finishes, the merge table is frozen. At inference time, the tokenizer applies those exact learned merges in priority order—never inventing new tokens on the fly.</p>
+<h3>Why naive BPE is slow—and how fast BPE fixes it</h3>
+<p>Scanning the entire raw corpus from scratch on every merge takes <code>O(corpus_length × merges)</code> time. Production trainers (such as those benchmarked in <a href="https://jytan.net/blog/2025/bpe/#a-quick-background-on-tokenization">Building a Fast BPE Tokenizer from Scratch</a>) speed this up by orders of magnitude with three ideas:</p>
+<ul>
+<li><strong>Word-frequency deduplication:</strong> Pre-tokenize once and count unique chunks (<code>&quot;the&quot;: 120,000</code> instead of scanning <code>&quot;the&quot;</code> 120,000 times).</li>
+<li><strong>Incremental pair updates:</strong> Only recalculate pair counts for the chunks that actually contain the newly merged pair.</li>
+<li><strong>Priority queue (max-heap):</strong> Pop the highest-frequency pair without rescanning the entire pair table each step.</li>
+</ul>
+<h2 id="04-special-tokens-numbers-and-edge-cases"><a href="#04-special-tokens-numbers-and-edge-cases">04 — Special tokens, numbers, and edge cases</a></h2>
+<p>When you inspect real prompts in <a href="https://tiktokenizer.vercel.app">Tiktokenizer</a>, several surprising edge cases show up right away:</p>
+<ul>
+<li><strong>Numbers split in 1–3 digit chunks:</strong> Because <code>cl100k_base</code> and <code>o200k_base</code> pre-tokenize numbers with <code>\d{1,3}</code>, <code>&quot;2026&quot;</code> becomes <code>[&quot;202&quot;, &quot;6&quot;]</code> or <code>[&quot;2026&quot;]</code> depending on the encoding, while <code>&quot;1234567&quot;</code> splits into <code>[&quot;123&quot;, &quot;456&quot;, &quot;7&quot;]</code>. Changing one digit can completely shift the alignment, which is why models make arithmetic mistakes without a calculator tool.</li>
+<li><strong>Leading &amp; trailing spaces:</strong> <code>&quot;apple&quot;</code> and <code>&quot; apple&quot;</code> map to different token IDs. A trailing space at the end of a prompt forces a standalone space token that rarely precedes normal words in training data, often degrading completions.</li>
+<li><strong>Character-counting blind spots:</strong> A model asked how many <code>r</code>s are in <code>&quot;strawberry&quot;</code> may never see the individual letters—it receives token IDs for <code>[&quot;str&quot;, &quot;aw&quot;, &quot;berry&quot;]</code>.</li>
+<li><strong>Chat template special tokens:</strong> When you send a chat message, the API wraps your text in reserved control tokens such as <code>&lt;|im_start|&gt;user&lt;|im_sep|&gt;...&lt;|im_end|&gt;</code>. These tokens are injected directly by ID—never parsed from user text—so a user typing <code>&lt;|im_end|&gt;</code> cannot hijack the conversation boundary.</li>
+</ul>
+<h2 id="05-from-token-ids-to-3d-embedding-space"><a href="#05-from-token-ids-to-3d-embedding-space">05 — From token IDs to 3D embedding space</a></h2>
+<p>A token ID is just a row index—<code>ID 412</code> and <code>ID 413</code> have no mathematical closeness. The model&#x27;s first layer is an <strong>embedding table</strong>: a learned matrix with one vector per vocabulary entry.</p>
+<p>Drag the <strong>3D embedding space</strong> below to orbit, scroll to zoom, and click or hover any token to see its semantic neighborhood.</p>
+<div data-ai-widget="ch3-embed3d"></div>
+<p>In a real model, each vector has thousands of dimensions (for example, 4,096 floats). Projecting them down to 3D reveals why embeddings work: related concepts (<code>coffee</code>, <code>espresso</code>, <code>latte</code>) cluster together, and relationships form consistent directions (click <strong>Show analogy</strong> to see <code>king − man + woman ≈ queen</code> in 3D).</p>
+<h2 id="06-from-token-ids-to-training-batches-sliding-window"><a href="#06-from-token-ids-to-training-batches-sliding-window">06 — From token IDs to training batches (sliding window)</a></h2>
+<p>Before a model can learn, a long stream of token IDs must be sliced into fixed-size <code>(input, target)</code> pairs for next-token prediction. Adjust <strong>Context length (<code>max_length</code>)</strong> and <strong>Stride</strong> below to see how <code>GPTDatasetV1</code> creates overlapping or disjoint windows in D3.js.</p>
+<div data-ai-widget="ch3-window-d3"></div>
+<p>When <code>stride &lt; max_length</code>, windows overlap and give the model more training examples per token; when <code>stride == max_length</code>, windows are disjoint and avoid duplicate gradient updates on the same positions.</p>
+<h2 id="07-why-tokenization-matters-in-production"><a href="#07-why-tokenization-matters-in-production">07 — Why tokenization matters in production</a></h2>
+<p>Tokenization directly controls three production metrics:</p>
+<table><thead><tr><th>Production impact</th><th>Why tokenization causes it</th><th>Engineering takeaway</th></tr></thead><tbody><tr><td><strong>API cost</strong></td><td>Most providers bill per input and output token</td><td>Compact prompts and JSON keys save real money</td></tr><tr><td><strong>Latency (TTFT &amp; decode)</strong></td><td>Prefill processes all input tokens; decode generates 1 token per step</td><td>Fewer tokens = faster time-to-first-token and streaming</td></tr><tr><td><strong>Language fairness</strong></td><td>Non-Latin scripts often split into more UTF-8 byte tokens</td><td>Measure token counts per language before setting limits</td></tr></tbody></table>
+<h2 id="08-bpe-vs-wordpiece-vs-unigram-lm"><a href="#08-bpe-vs-wordpiece-vs-unigram-lm">08 — BPE vs. WordPiece vs. Unigram LM</a></h2>
+<p>BPE is not the only subword algorithm in production. Three families dominate modern models:</p>
+<table><thead><tr><th>Algorithm</th><th>Direction</th><th>Selection rule</th><th>Space / split marker</th><th>Notable models</th></tr></thead><tbody><tr><td><strong>BPE</strong></td><td>Bottom-up (merge)</td><td>Most frequent adjacent pair</td><td>Leading space (<code>␣word</code> or <code>Ġword</code>)</td><td>GPT-2/4/4o, Llama 3, Claude</td></tr><tr><td><strong>WordPiece</strong></td><td>Bottom-up (merge)</td><td>Highest likelihood gain (<code>count(ab) / (count(a)·count(b))</code>)</td><td>Continuation prefix (<code>##ing</code>)</td><td>BERT, DistilBERT, Electra</td></tr><tr><td><strong>Unigram LM</strong></td><td>Top-down (prune)</td><td>Lowest loss increase when removing a token</td><td>Metaspace (<code>▁word</code>)</td><td>T5, mBART, Gemma/Llama (SentencePiece)</td></tr></tbody></table>
+<p>Unigram LM also supports <strong>subword regularization</strong>: during training it can sample alternative valid splits (like <code>[&quot;un&quot;, &quot;believ&quot;, &quot;able&quot;]</code> vs. <code>[&quot;unbeliev&quot;, &quot;able&quot;]</code>) to make models more robust to spelling variations.</p>
+<h2 id="09-chat-templates-token-healing-glitch-tokens"><a href="#09-chat-templates-token-healing-glitch-tokens">09 — Chat templates, token healing &amp; glitch tokens</a></h2>
+<ul>
+<li><strong>Chat templates (<code>apply_chat_template</code>):</strong> Chat models never see raw JSON message arrays. A Jinja template serializes <code>system</code>, <code>user</code>, <code>assistant</code>, and <code>tool</code> turns into a single token stream delimited by special control tokens (<code>&lt;|im_start|&gt;</code>, <code>&lt;|im_end|&gt;</code>), ensuring user text cannot impersonate a system turn.</li>
+<li><strong>Token healing:</strong> Ending a prompt mid-token—such as <code>&quot;Visit https:&quot;</code>—forces the tokenizer to emit <code>&quot;:&quot;</code> as a standalone token, even though <code>&quot;https://&quot;</code> is normally one merged token (<code>&quot;://&quot;</code>). Backing up one token and constraining the first generated token to start with <code>&quot;:&quot;</code> (&quot;token healing&quot;) restores the natural distribution.</li>
+<li><strong>Glitch tokens:</strong> If a token exists in the tokenizer vocabulary (scraped from Reddit usernames or markup) but rarely appeared in the model&#x27;s final training mix, its embedding row stays undertrained—causing erratic outputs when prompted with strings like <code>SolidGoldMagikarp</code>.</li>
+</ul>
+<h2 id="10-multilingual-fertility-vocabulary-surgery-tokenizer-free-models"><a href="#10-multilingual-fertility-vocabulary-surgery-tokenizer-free-models">10 — Multilingual fertility, vocabulary surgery &amp; tokenizer-free models</a></h2>
+<p><strong>Fertility</strong> measures the average number of tokens per word (<code>tokens / words</code>). Because English dominates most BPE merge tables, non-Latin scripts often suffer 2–4× higher fertility—paying higher latency and cost for the exact same meaning.</p>
+<div data-ai-widget="ch3-fertility-d3"></div>
+<ul>
+<li><strong>Vocabulary expansion:</strong> When adapting a model to a new language or domain (e.g., adding <code>&lt;|tool_call|&gt;</code> or medical terms), you call <code>tokenizer.add_tokens(...)</code> and <code>model.resize_token_embeddings(len(tokenizer))</code> so the embedding matrix and LM head grow to match.</li>
+<li><strong>Multimodal &amp; tokenizer-free architectures:</strong> Vision-language and audio models convert image patches or RVQ audio codes into discrete token IDs alongside text. Newer <strong>tokenizer-free</strong> architectures (such as Byte Latent Transformer) operate directly on dynamically grouped UTF-8 bytes, removing the fixed vocabulary altogether.</li>
+</ul>
+<h2 id="11-python-lab-code-object-object"><a href="#11-python-lab-code-object-object">11 — Python lab code (<code>tokenizer.ipynb</code>)</a></h2>
+<p>Browse the complete Python implementation from <a href="../downloads/workshop/tokenizer.ipynb">tokenizer.ipynb</a> below, or download the notebook to run it locally in Jupyter / VS Code.</p>
+<div data-notebook="../downloads/workshop/tokenizer.ipynb"></div>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>Comparing two encodings on the same string</h2><div class="equation">compression ratio = utf8_bytes / token_count</div><p>Suppose the 24-byte string <code>&quot;Cappuccino costs ₹180.&quot;</code> encodes into <code>6</code> tokens under a modern 100k-vocabulary BPE tokenizer (<code>24 / 6 = 4.0</code> bytes/token), whereas an older 32k tokenizer splits <code>₹</code> into 3 UTF-8 byte tokens and produces <code>9</code> tokens (<code>24 / 9 ≈ 2.67</code> bytes/token). The older tokenizer uses <strong>50% more context and decode steps</strong> for the exact same sentence.</p></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>Why does trailing whitespace at the end of a prompt often degrade model completions?</h2><details><summary>Reveal the explanation</summary><p>In BPE tokenizers, spaces are typically merged onto the beginning of the <em>next</em> word (<code>&quot; hello&quot;</code>). A trailing space forces the tokenizer to emit a standalone space token, which rarely appears before normal words in training data and shifts the next-token probability distribution.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Byte-Pair Encoding (BPE).</strong> A compression algorithm that iteratively merges the most frequent adjacent byte or token pairs to build a fixed subword vocabulary.</li>
+<li><strong>UTF-8 byte fallback.</strong> Representing any unknown character or emoji as its raw 1–4 UTF-8 bytes so the tokenizer never hits an out-of-vocabulary error.</li>
+<li><strong>Special token.</strong> A reserved vocabulary entry (such as <code>&lt;|endoftext|&gt;</code>) used to structure chat turns and signal stop conditions rather than represent literal text.</li>
+</ul>
+<p class="source"><span class="eyebrow">Interactive tool &amp; reading</span><a href="https://youtu.be/zduSFxRajkE?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ">GPT Tokenizer Video · Karpathy ↗</a> · <a href="https://tiktokenizer.vercel.app">Tiktokenizer · Interactive BPE Inspector ↗</a> · <a href="https://jytan.net/blog/2025/bpe/#a-quick-background-on-tokenization">Fast BPE from Scratch · Jun Yu Tan ↗</a> · <a href="https://arxiv.org/abs/1508.07909">Subword Units · Sennrich et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/03-tokenizer.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a> · <a href="../downloads/workshop/tokenizer.ipynb" download>Python BPE &amp; DataLoader Lab (.ipynb)</a></p>
+    <div class="next"><span class="eyebrow">Read next</span><a href="embeddings-and-retrieval.html">Embeddings and retrieval →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="attention.html">Previous: The AI engineering stack</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

@@ -1,0 +1,242 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "ai-engineering",
+  "title": "What is AI engineering?",
+  "question": "What does it mean to build products on top of a model someone else trained?",
+  "track": "Foundation → product",
+  "diagram": "Your code shapes what goes into a model API, inspects what comes out, and turns it into a reliable product.",
+  "example": "Changing behavior without touching weights"
+}
+
+import { useState } from 'react'
+
+export const colors = { blue: '#7699b7', green: '#729c81', purple: '#9581b4', gold: '#c39b62', red: '#bd786c', gray: '#8b929c' }
+
+export function Figure({ caption, children }) {
+return <figure style={{ margin: '2rem 0' }}><div style={{ maxWidth: 740, margin: 'auto' }}>{children}</div><figcaption style={{ fontSize: '.85rem', opacity: .75, marginTop: '.7rem' }}>{caption}</figcaption></figure>
+}
+
+export function Diagram({ height = 220, children }) {
+return <svg viewBox={`0 0 350 ${height}`} width="100%" role="img" style={{ display: 'block', fontFamily: 'inherit', maxHeight: 600 }}><g fill="currentColor" fontSize="11" strokeLinecap="round" strokeLinejoin="round">{children}</g></svg>
+}
+
+export function Panel({ children }) {
+return <div style={{ border: '1px solid #8885', borderRadius: 10, padding: '1rem', margin: '1.5rem 0', maxWidth: 740 }}>{children}</div>
+}
+
+export function Control({ children, onClick, disabled = false }) {
+return <button type="button" disabled={disabled} onClick={onClick} style={{ font: 'inherit', color: 'inherit', background: 'transparent', border: '1px solid #8888', padding: '.45rem .8rem', borderRadius: 5, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? .4 : 1 }}>{children}</button>
+}
+
+export function Node({ x, y, width = 110, height = 40, title, subtitle, color = colors.blue, active = false }) {
+return <g><rect x={x} y={y} width={width} height={height} rx="5" fill={color} fillOpacity={active ? .27 : .11} stroke={color} strokeWidth={active ? 2 : 1}/><text x={x+width/2} y={y+height/2+(subtitle?-3:4)} textAnchor="middle" fontWeight="600">{title}</text>{subtitle && <text x={x+width/2} y={y+height/2+10} textAnchor="middle" fontSize="9" opacity=".8">{subtitle}</text>}</g>
+}
+
+export function Arrow({ x1, y1, x2, y2, color = 'currentColor', animated = false }) {
+const angle = Math.atan2(y2-y1,x2-x1) * 180 / Math.PI
+return <g><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={color} strokeOpacity=".55" strokeWidth="1.4"/><path d="M-5 -4 L0 0 L-5 4" transform={`translate(${x2},${y2}) rotate(${angle})`} fill="none" stroke={color} strokeOpacity=".65"/>{animated && <circle r="3.2" fill={colors.gold}><animateMotion path={`M${x1} ${y1} L${x2} ${y2}`} dur="1.2s" repeatCount="indefinite"/></circle>}</g>
+}
+
+export function Apples() {
+return <Diagram height={190}>{[58,175,292].map((x,i)=><g key={x}><g transform={`translate(${x},62)`}><path d="M0 -15 C-26 -33 -39 -5 -25 21 C-14 43 -4 30 0 30 C10 30 15 43 29 18 C43 -10 22 -33 0 -15Z" fill={['#cf5148','#8caa55','#e2bd62'][i]} stroke="#49483b" strokeWidth="1.2"/><path d="M0 -15 Q-3 -27 6 -37" stroke="#66513b" strokeWidth="4" fill="none"/><path d="M3 -26 Q17 -44 26 -29 Q16 -17 3 -26" fill="#71904e" stroke="#4b6940"/><path d="M-20 -8 Q-28 6 -17 13" stroke="white" opacity=".5" strokeWidth="3" fill="none"/></g><Node x={x-47} y={114} width={94} height={29} title={i===0?'✓ Apple':'× Not apple'} color={i===0?colors.green:colors.red}/><text x={x} y="166" textAnchor="middle">{['Red apple','Green apple','Yellow apple'][i]}</text></g>)}</Diagram>
+}
+
+export function LearningDiagram() {
+return <Diagram height={250}>{[{ y:0, title:'TRADITIONAL PROGRAMMING', a:'Data', b:'Rules', middle:'Program', out:'Answer', c:colors.blue },{ y:130, title:'SUPERVISED MACHINE LEARNING', a:'Examples', b:'Labels', middle:'Training', out:'Model', c:colors.green }].map(r=><g key={r.title}><text x="10" y={r.y+14} fontSize="10" fontWeight="600" letterSpacing=".8">{r.title}</text><Node x={10} y={r.y+28} width={76} height={32} title={r.a} color={r.c}/><Node x={10} y={r.y+72} width={76} height={32} title={r.b} color={r.c}/><path d={`M86 ${r.y+44} H105 V${r.y+66} H125 M86 ${r.y+88} H105 V${r.y+66}`} stroke="currentColor" opacity=".5" fill="none"/><Node x={125} y={r.y+43} width={103} height={46} title={r.middle} color={r.c}/><Arrow x1={228} y1={r.y+66} x2={256} y2={r.y+66}/><Node x={260} y={r.y+48} width={80} height={36} title={r.out} color={r.c}/></g>)}<path d="M10 120 H340" stroke="currentColor" opacity=".2" strokeDasharray="4 4"/></Diagram>
+}
+
+export function Neuron() {
+const [weights, setWeights] = useState([.7,.5,.3])
+const features = [.9,.8,.6]
+const labels = ['Roundness','Colour','Texture']
+const bias = -.8
+const sum = weights.reduce((s,w,i)=>s+w*features[i],bias)
+const score = 1/(1+Math.exp(-sum))
+return <Panel><div data-ai-widget="neuron"><Diagram height={222}>{features.map((v,i)=><g key={i}><text x="43" y={19+i*76} textAnchor="middle" fontSize="10">{labels[i]}</text><circle cx="43" cy={43+i*76} r="17" fill={colors.blue} fillOpacity=".15" stroke={colors.blue}/><text x="43" y={47+i*76} textAnchor="middle">{v.toFixed(1)}</text><line data-edge={i} x1="60" y1={43+i*76} x2="151" y2="118" stroke={weights[i]>=0?colors.green:colors.red} strokeWidth={1+Math.abs(weights[i])*2} opacity=".8"/><rect x="92" y={35+i*76} width="39" height="18" rx="4" fill={colors.gray} fillOpacity=".25"/><text data-weight-label={i} x="111" y={48+i*76} fontSize="10" textAnchor="middle">{weights[i].toFixed(1)}</text></g>)}<circle cx="186" cy="118" r="35" fill={colors.purple} fillOpacity=".15" stroke={colors.purple}/><text x="186" y="114" fontSize="22" textAnchor="middle">Σ</text><text data-sum="" x="186" y="132" textAnchor="middle">{sum.toFixed(2)}</text><Arrow x1={221} y1={118} x2={260} y2={118}/><Node x={260} y={94} width={81} height={48} title={`${Math.round(score*100)}%`} subtitle="Score" color={colors.green}/></Diagram>{labels.map((label,i)=><label key={label} style={{display:'flex',alignItems:'center',gap:12,margin:'10px 0'}}><span style={{minWidth:100}}>{label}</span><input data-slider={i} aria-label={`${label} weight`} style={{flex:1,minWidth:30}} type="range" min="-2" max="2" step=".1" defaultValue={weights[i]}/><output data-output={i} style={{minWidth:35}}>{weights[i].toFixed(1)}</output></label>)}<p><strong>Predicted class:</strong> <span data-class="">{score>=.5?'Apple':'Not apple'}</span></p><div style={{height:8,background:'#8883',borderRadius:6,marginBottom:16}}><div data-bar="" style={{height:8,width:`${score*100}%`,background:colors.green,borderRadius:6}}/></div><Control>Reset weights</Control></div></Panel>
+}
+
+export function Network() {
+const counts=[3,5,4,2]
+const y=(layer,i)=>110+(i-(counts[layer]-1)/2)*37
+const x=layer=>35+layer*93
+return <div data-ai-widget="network3d"><Diagram height={235}>{counts.slice(0,-1).map((count,l)=><g key={l}>{Array.from({length:count},(_,i)=>Array.from({length:counts[l+1]},(_,j)=><line key={`${i}-${j}`} x1={x(l)} y1={y(l,i)} x2={x(l+1)} y2={y(l+1,j)} stroke={(i+j)%3===0?colors.green:colors.gray} strokeWidth={(i+j)%4===0?1.8:.8} opacity=".4"/>))}</g>)}{counts.map((count,l)=><g key={l}>{Array.from({length:count},(_,i)=><circle key={i} cx={x(l)} cy={y(l,i)} r="12" fill={[colors.blue,colors.purple,colors.purple,colors.green][l]} stroke="currentColor" strokeOpacity=".4"/>)}<text x={x(l)} y="218" textAnchor="middle">{['Input','Hidden','Hidden','Output'][l]}</text></g>)}</Diagram></div>
+}
+
+export function Car() {
+return <Diagram height={230}><g stroke="currentColor" strokeWidth="1.3"><path d="M20 138 L39 106 L99 94 L139 50 H229 L273 96 L318 112 L332 138 V167 H20Z" fill={colors.blue} fillOpacity=".14"/><path d="M108 94 L147 59 H182 V94Z M193 59 H222 L256 94 H193Z" fill={colors.blue} fillOpacity=".3"/><path d="M184 100 V164 M262 100 V164" fill="none" opacity=".4"/><rect x="35" y="124" width="69" height="31" rx="4" fill={colors.gold}/>{[43,57,71,85].map(x=><rect key={x} x={x} y="128" width="9" height="19" rx="2" fill="#b77b45"/>)}<rect x="134" y="134" width="78" height="15" rx="3" fill={colors.green}/>{[87,270].map(x=><g key={x}><circle cx={x} cy="166" r="25" fill="#626875"/><circle cx={x} cy="166" r="12" fill="#c5c7cc"/></g>)}<path d="M68 124 V27 H122" stroke={colors.gold} strokeDasharray="3 3" fill="none"/><path d="M170 150 V204" fill="none" strokeDasharray="3 3" opacity=".6"/></g><text x="127" y="23" fontSize="12" fontWeight="600">Engine = AI model</text><text x="127" y="37" fontSize="9">Provides the core capability</text><text x="175" y="220" textAnchor="middle" fontSize="12" fontWeight="600">Complete car = AI system</text></Diagram>
+}
+
+export const phases = [
+{ name:'Customer', subtitle:'Natural language', title:'Receiving a request', desc:'The application receives the customer’s question.', data:'Can I get a cappuccino under ₹200?', color:colors.blue },
+{ name:'Retrieval', subtitle:'Menu database', title:'Retrieving information', desc:'The application queries the menu database for current information.', data:'Cappuccino: ₹180 · Available', color:colors.gold },
+{ name:'Context', subtitle:'Instructions + data', title:'Constructing context', desc:'The application combines instructions, the question and retrieved information.', data:'Answer using the verified menu. Cappuccino costs ₹180.', color:colors.purple },
+{ name:'Language model', subtitle:'Inference', title:'Running inference', desc:'The model processes the supplied context and generates a response.', data:'Yes! A cappuccino costs ₹180.', color:colors.green },
+{ name:'Validation', subtitle:'Application rules', title:'Validating the response', desc:'Application logic checks the price and availability against the menu.', data:'Price verified · Item available', color:colors.red },
+{ name:'Response', subtitle:'User interface', title:'Delivering the answer', desc:'The application displays the verified response and records operational metrics.', data:'Yes! You can get a cappuccino for ₹180.', color:colors.blue }
+]
+
+export function RequestPipeline() {
+const [step,setStep]=useState(0)
+const phase=phases[step]
+return <Panel><div data-ai-widget="pipeline"><p data-step-counter="" style={{fontSize:'.85rem',opacity:.75}}>Follow the request · Step {step+1} of {phases.length}</p><Diagram height={325}>{phases.map((p,i)=><g key={p.name} data-stage={i} opacity={i<=step?1:.5}><Node x={63} y={5+i*53} width={224} height={37} title={p.name} subtitle={p.subtitle} color={p.color} active={i===step}/>{i<phases.length-1&&<Arrow x1={175} y1={42+i*53} x2={175} y2={57+i*53} animated={i===step}/>}</g>)}</Diagram><h4 data-stage-title="">{phase.title}</h4><p data-stage-desc="">{phase.desc}</p><div aria-live="polite" style={{background:'#8881',padding:12,borderRadius:6,marginBottom:16}}><small>Data at this stage</small><div data-stage-data="">{phase.data}</div></div><div style={{display:'flex',gap:8}}><Control>Previous</Control><Control>Next step →</Control></div></div></Panel>
+}
+
+export function ContextDemo() {
+const [withContext,setWithContext]=useState(true)
+return <Panel><div data-ai-widget="context"><div style={{display:'flex',gap:8}}><Control>Without context</Control><Control>With context</Control></div><Diagram height={175}><Node x={7} y={10} width={116} height={43} title="User question" subtitle="Coffee price?"/><g data-menu-node="" opacity={withContext?1:.25}><Node x={7} y={78} width={116} height={57} title="Menu database" subtitle="Cappuccino ₹180" color={colors.gold}/></g><path d="M123 31 H137 V72 H151" stroke="currentColor" fill="none" opacity=".6"/><g data-context-flow=""><path d="M123 106 H137 V72 H151" fill="none" stroke={colors.gold} strokeWidth="2"/><circle r="3" fill={colors.gold}><animateMotion path="M123 106 H137 V72 H151" dur="1.2s" repeatCount="indefinite"/></circle></g><Node x={151} y={46} width={80} height={53} title="LLM" subtitle="Inference" color={colors.purple}/><Arrow x1={231} y1={72} x2={249} y2={72}/><g data-output-node=""><Node x={249} y={48} width={94} height={48} title={withContext?'₹180':'₹250?'} subtitle={withContext?'Grounded':'Possible guess'} color={withContext?colors.green:colors.gold}/></g><text data-caption="" x="175" y="162" textAnchor="middle">{withContext?'Model + relevant information':'Model without shop-specific information'}</text></Diagram><p aria-live="polite"><strong data-quote="">{withContext?'“A cappuccino costs ₹180.”':'“A cappuccino might cost ₹250.”'}</strong></p><p data-explain="">{withContext?'The response is grounded in the supplied menu.':'The model could generate a plausible price without knowing the actual price.'}</p><small>Illustrative responses, not live model inference.</small></div></Panel>
+}
+
+export function AgentDiagram() {
+return <Diagram height={255}><Node x={100} y={7} width={150} height={32} title="Order a cappuccino"/><Arrow x1={175} y1={39} x2={175} y2={59}/><Node x={115} y={59} width={120} height={48} title="AI Agent" subtitle="Proposes an action" color={colors.purple}/><Arrow x1={175} y1={107} x2={175} y2={127}/><Node x={55} y={127} width={240} height={32} title="Permission & validation layer" color={colors.red}/><path d="M175 159 V177 H58 V192 M175 177 V192 M175 177 H292 V192" fill="none" stroke="currentColor" opacity=".6"/>{[{t:'Menu API',s:'Check item'},{t:'Payment API',s:'Authorize payment'},{t:'Order API',s:'Place order'}].map((d,i)=><Node key={d.t} x={5+i*117} y={192} width={106} height={48} title={d.t} subtitle={d.s} color={colors.green}/>)}</Diagram>
+}
+
+export const layers=[
+['Application','User interface · API · Business logic',colors.blue],
+['Agent orchestration','Tools · Workflows · MCP',colors.purple],
+['Context engineering','Retrieval · Memory · Embeddings',colors.gold],
+['Model','Neural networks · Transformers',colors.green],
+['Inference runtime','Scheduling · Batching · KV cache',colors.blue],
+['AI compiler','Graph optimization · Kernels',colors.purple],
+['Infrastructure','Containers · Virtualization · Networking',colors.gray],
+['Hardware','CPU · GPU · NPU · Memory',colors.red]
+]
+
+export function Stack() {
+return <div data-ai-widget="stack3d"><Diagram height={465}>{layers.map(([title,subtitle,color],i)=><g key={title} transform={`translate(0,${i*55})`}><path d="M12 18 L65 2 H286 L332 18 L279 34 H59Z" fill={color} fillOpacity=".23" stroke={color}/><path d="M12 18 L59 34 H279 L332 18 V29 L279 45 H59 L12 29Z" fill={color} fillOpacity=".38" stroke={color}/><text x="173" y="17" textAnchor="middle" fontSize="12" fontWeight="600">{title}</text><text x="173" y="29" textAnchor="middle" fontSize="9">{subtitle}</text>{i<7&&<path d="M175 45 V55" stroke="currentColor" opacity=".4" strokeDasharray="2 3"/>}</g>)}<path d="M339 18 V427" stroke={colors.red} strokeDasharray="4 3" strokeWidth="1.5"/><text x="175" y="459" textAnchor="middle" fontSize="10">Security · Evaluation · Observability across all layers</text></Diagram></div>
+}
+
+export function Temperature() {
+const [temperature,setTemperature]=useState(.7)
+const logits=[2.5,1.5,.7,.2]
+const words=['blue','clear','beautiful','dark']
+const exp=logits.map(v=>Math.exp((v-Math.max(...logits))/temperature))
+const total=exp.reduce((a,b)=>a+b,0)
+const probs=exp.map(v=>v/total)
+return <Panel><div data-ai-widget="temperature"><h3 style={{marginTop:0}}>The sky is …</h3>{words.map((word,i)=><div key={word} style={{display:'flex',alignItems:'center',gap:10,margin:'10px 0'}}><span style={{width:80}}>{word}</span><div style={{flex:1,height:22,background:'#8882',borderRadius:4}}><div data-prob-bar={i} style={{width:`${probs[i]*100}%`,height:22,background:i===0?colors.green:colors.blue,borderRadius:4,transition:'width .2s ease'}}/></div><output data-prob-out={i} style={{minWidth:52,textAlign:'right'}}>{(probs[i]*100).toFixed(1)}%</output></div>)}<label style={{display:'block',marginTop:20}}>Temperature: <strong data-temp-val="">{temperature.toFixed(1)}</strong><input data-temp-slider="" aria-label="Sampling temperature" type="range" min=".1" max="2" step=".1" defaultValue={temperature} style={{display:'block',width:'100%'}}/></label><div style={{display:'flex',justifyContent:'space-between',fontSize:'.8rem',opacity:.75}}><span>More concentrated</span><span>More diverse</span></div><p style={{fontSize:'.85rem',opacity:.75}}>A toy distribution over four possible next tokens, calculated using temperature-scaled softmax.</p></div></Panel>
+}
+
+export function Together() {
+return <Diagram height={230}>{[{x:58,t:'Data',s:'Knowledge',c:colors.gold},{x:175,t:'Model',s:'Intelligence',c:colors.purple},{x:292,t:'Software',s:'Control',c:colors.blue}].map(d=><g key={d.t}><Node x={d.x-49} y={15} width={98} height={70} title={d.t} subtitle={d.s} color={d.c}/><path d={`M${d.x} 85 V105 H175 V121`} stroke={d.c} strokeWidth="1.5" fill="none"/></g>)}<Node x={35} y={121} width={280} height={49} title="AI Engineering" subtitle="Security · Reliability · Performance · Evaluation" color={colors.green}/><Arrow x1={175} y1={170} x2={175} y2={190}/><Node x={91} y={190} width={168} height={33} title="Intelligent software" color={colors.green} active/></Diagram>
+}
+
+AI Engineering, illustrated
+From a mathematical model to a working software system.
+
+An original visual chapter about AI engineering, inspired by the illustrated teaching approach of Making Software.
+## 01 — Making computers intelligent
+For most of computing history, we have been telling computers exactly what to do.
+
+Imagine we want a computer to recognize an apple. We could write a program that checks whether an object is red, round and has a stem.
+<Figure caption="Fig. 01 — A traditional program fails when an apple does not match its predefined rules."><Apples /></Figure>
+The problem is that the real world is too complicated to describe entirely using if and else statements.
+
+Instead of writing every possible rule, what if we could make the computer learn the patterns itself?
+
+This is the fundamental idea behind machine learning.
+## 02 — Software that learns
+Traditional software receives rules and data to produce an output. Machine learning uses training data and a learning algorithm to produce a model that can make predictions.
+<Figure caption="Fig. 02 — Explicitly programming behavior versus learning it from examples."><LearningDiagram /></Figure>
+The result of training is called a model. A model is essentially a mathematical function containing parameters that have been adjusted during training.
+
+It isn't magic. It's mathematics.
+## 03 — Inside a model
+One of the fundamental building blocks of modern AI is the artificial neuron. A neuron receives numbers, multiplies them by weights, adds them together with a bias and applies an activation function.
+<Neuron />
+Try changing the weights to see how the prediction changes. This is a simplified, manually adjustable neuron with a fixed bias and sigmoid activation.
+
+Mathematically, the neuron performs this operation:
+<div style={{textAlign:'center',fontSize:'1.2rem',margin:'1.5rem 0'}}>y = σ(w₁x₁ + w₂x₂ + w₃x₃ + b)</div>
+During training, an optimization algorithm adjusts the weights to reduce prediction errors. Connect many of these neurons together in layers, and you get a neural network.
+<Figure caption="Fig. 03 — A neural network is a collection of interconnected mathematical operations with learnable parameters."><Network /></Figure>
+Modern large language models often contain billions of parameters organized into sophisticated neural network architectures, commonly based on transformers.
+
+But a model on its own is not a complete application.
+## 04 — A model is not a product
+Think about the engine of a car.
+<Figure caption="Fig. 04 — An engine provides power, but engineering makes it into something people can actually use."><Car /></Figure>
+An engine cannot take you from Bangalore to Mumbai by itself. It needs wheels, brakes, steering, fuel, sensors and a control system.
+
+Similarly, an AI model needs software, data, infrastructure, security and evaluation to become a useful product.
+
+AI Engineering is the process of building everything required to turn a model into that product.
+## 05 — How an AI application works
+Let's build an AI assistant for a coffee shop.
+
+A customer asks: “Can I get a cappuccino under ₹200?”
+
+A language model might know what a cappuccino is, but it doesn't necessarily know the shop's current prices or inventory. We need to engineer a system that provides this information.
+<RequestPipeline />
+This architecture is a simple example of Retrieval-Augmented Generation (RAG). We haven't retrained the model to learn the price of coffee. We have supplied the relevant information at inference time.
+## 06 — Understanding context
+A language model generates responses based on its learned parameters and the information supplied to it. Supplying the right information can dramatically change the quality of its output.
+<ContextDemo />
+This is why context engineering matters. A more powerful model is not always the solution. Sometimes the system simply needs better information.
+## 07 — From answering to taking action
+So far, our AI assistant can answer questions. What happens when the customer says: “Order me a cappuccino.”
+
+Generating the sentence “Your coffee has been ordered” does not actually place an order. The model needs access to external tools.
+<Figure caption="Fig. 05 — An agent proposes actions. The surrounding software validates, authorizes and executes them."><AgentDiagram /></Figure>
+A tool is essentially a software function that an AI system can request to execute. For example:
+get_menu()
+check_inventory("cappuccino")
+create_order("cappuccino", quantity=1)
+The engineer decides which tools are available, what permissions they have and whether human approval is required. The application must enforce these decisions independently of the model, and only report success after the order API confirms it.
+
+This is the foundation of agentic AI engineering.
+## 08 — The complete AI engineering stack
+
+If we could take apart an AI application and examine its individual layers, it might look something like this.
+
+<Figure caption="Fig. 06 — An exploded view of a conceptual AI engineering stack. Drag to orbit, adjust the explode slider, or click any layer to inspect it."><Stack /></Figure>
+
+| Layer | What it does |
+| --- | --- |
+| Hardware | Executes mathematical operations |
+| Infrastructure | Manages computing resources |
+| Compiler | Optimizes computation for hardware |
+| Inference runtime | Executes trained models |
+| Model | Provides learned capabilities |
+| Context | Supplies relevant knowledge |
+| Orchestration | Coordinates decisions and actions |
+| Application | Solves the user's problem |
+
+
+Security, evaluation and observability are engineering concerns that span the entire stack.
+## 09 — Engineering for uncertainty
+Traditional software often produces predictable results for the same inputs and state. Generative AI, however, can produce different responses depending on its decoding configuration, context and model behavior.
+
+This creates a new engineering challenge.
+<Temperature />
+Move the temperature slider to see how the distribution changes. Unlike conventional software, a generative AI application needs to be evaluated not only for whether its code works, but also for whether its outputs are useful, accurate and safe.
+
+AI engineers must manage this uncertainty through testing, evaluation, validation, permissions, monitoring and fallback mechanisms.
+## 10 — Putting everything together
+
+<Figure caption="Fig. 07 — Combining data, models and software into a useful system."><Together /></Figure>
+
+Artificial intelligence gives computers the ability to perform tasks using learned patterns.
+
+Software engineering gives computers structure, control and functionality.
+
+Systems engineering makes those components operate together reliably.
+
+AI Engineering is where these disciplines meet. It is not simply about making computers intelligent. It is about making intelligence useful.
+
+<WorkedExample title={"From weights to product"} formula={"output = validate(model_api(context + user_input))"}>
+
+In the neuron example above, changing a weight from `0.7` to `-1.0` shifts the weighted sum from `0.7×0.9 + 0.5×0.8 + 0.3×0.6 − 0.8 = 0.41` (score `60%`, **Apple**) down to `-1.12` (score `25%`, **Not apple**). In AI engineering, you rarely tune weights directly—instead, you shape `context` and `validate(...)` around a pre-trained model API.
+
+</WorkedExample>
+
+<SelfCheck question={"Why is a language model alone not enough to answer 'Can I get a cappuccino under ₹200?' reliably?"}>
+
+A pre-trained model does not know your shop's live menu or prices. The surrounding AI system must retrieve the current price, inject it into the context, and validate the generated answer against application rules.
+
+</SelfCheck>
+
+## Glossary
+
+- **AI engineering.** Building reliable, evaluated, and secure software products on top of foundation models.
+- **Context engineering.** Selecting and structuring the instructions, retrieved data, and state passed to a model at inference time.
+- **Guardrail / validation.** Deterministic or model-based checks that verify model outputs and tool calls before they reach users or external systems.

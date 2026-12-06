@@ -1,0 +1,49 @@
+import { WorkedExample, SelfCheck, Experiment } from '../components.mjs'
+
+export const meta = {
+  "slug": "inference",
+  "title": "Serving a long context",
+  "question": "Why can a request run out of memory after the model weights fit?",
+  "track": "Systems → inference",
+  "diagram": "A 128 KiB token cache grows to 512 MiB per 4,096-token sequence, or 4 GiB for eight sequences.",
+  "example": "Budget one sequence"
+}
+
+Every new token needs earlier keys and values. A decoder can retain these tensors to avoid rebuilding the prefix at every step.
+
+## Separate prefill from decode
+
+Prefill processes the prompt and initializes a cache at every attention layer. During decoding each new position contributes its own keys and values and reads the cached prefix. The cache saves recomputation, but a dense query still visits earlier keys. Long prompts affect both the delay before the first output token and the time between later tokens.
+
+## Account for the bytes
+
+Cache memory grows with sequence length, layers, key/value heads, head width and bytes per element. The leading factor of two counts keys and values. Grouped-query attention lets several query heads share a key/value head. Use the key/value head count in the memory budget. The calculation below excludes weights, temporary activations, allocator overhead and replication.
+
+## Schedule around uneven requests
+
+A batch of requests rarely ends together. Reserving the maximum context length for every request leaves unused capacity. Allocating cache storage in blocks lets a serving system assign more space as each sequence grows. Very small blocks lower internal waste but increase bookkeeping. Measure time to first token, inter-token latency and throughput at a specified concurrency.
+
+<WorkedExample title={"Budget one sequence"} formula={"KV bytes = 2 × layers × tokens × KV heads × head width × bytes/element"}>
+
+With 32 layers, 8 KV heads, head width 128, two-byte elements and 4,096 tokens, the cache takes 536,870,912 bytes, or 512 MiB. Eight equally long independent sequences require 4 GiB of cache before other memory costs. A model with 32 query heads can still have this footprint if it uses eight KV heads.
+
+</WorkedExample>
+
+<Experiment kind="inference" title={"Budget a single sequence"} label={"Cached tokens"} min={1024} max={32768} step={1024} initial={4096}>
+
+Hold 32 layers, 8 KV heads, head width 128 and two-byte elements fixed. Each new token adds 128 KiB.
+
+</Experiment>
+
+<SelfCheck question={"What happens if context length doubles while the number of KV heads halves?"}>
+
+The logical cache size stays constant when every other factor is fixed. Attention work and model quality can still change.
+
+</SelfCheck>
+
+## Glossary
+
+- **Prefill.** The initial processing of a prompt, including construction of its key/value cache.
+- **Decode.** The subsequent generation of output tokens, one step at a time.
+
+<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2309.06180">PagedAttention · Kwon et al. ↗</a></p>

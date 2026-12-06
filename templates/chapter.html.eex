@@ -1,0 +1,28 @@
+<% part_number = 1 %>
+<% {part_name, _} = Enum.at(parts(), 0) %>
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <%= if index > 0 do %><a class="turn" href="<%= Enum.at(chapters, index - 1)["slug"] %>.html" aria-label="Previous chapter">‹</a><% end %>
+    <%= if following = Enum.at(chapters, index + 1) do %><a class="turn" href="<%= following["slug"] %>.html" aria-label="Next chapter">›</a><% end %>
+    <a href="index.html#part-<%= part_number %>"><%= part_name %></a> / <span><%= escape(item["title"]) %></span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <%= for heading <- item["outline"], heading["id"] != "glossary" do %><a href="#<%= heading["id"] %>"><%= escape(heading["title"]) %></a><% end %>
+    <a href="#worked-example">Worked example</a>
+    <%= if String.contains?(item["html"], "data-lab=") do %><a href="#lab">Interactive experiment</a><% end %>
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow"><%= item["words"] %> words <span>·</span> AI in Depth <span>·</span> Chapter <%= number(index + 1) %></p>
+    <h1><%= escape(item["title"]) %></h1>
+    <p class="dek"><%= escape(item["question"]) %></p>
+    <figure class="chapter-plate"><img src="../plates/<%= item["slug"] %>.svg" alt="<%= escape(item["diagram"]) %>" width="700" height="166"><figcaption>Fig. <%= number(index + 1) %> · <%= escape(item["example"]) %></figcaption></figure>
+    <%= item["html"] %>
+    <p class="source"><a href="../downloads/chapters/<%= item["filename"] %>" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a><%= if item["slug"] == "tokenizer" do %> · <a href="../downloads/workshop/tokenizer.ipynb" download>Python BPE &amp; DataLoader Lab (.ipynb)</a><% end %><%= if item["slug"] == "embeddings-and-retrieval" do %> · <a href="../downloads/workshop/vector-database.ipynb" download>Vector Database Lab (.ipynb)</a><% end %></p>
+    <div class="next"><%= if next = Enum.at(chapters, index + 1) do %><span class="eyebrow">Read next</span><a href="<%= next["slug"] %>.html"><%= escape(next["title"]) %> →</a><% else %><a href="../index.html#experiments">Explore the experiments →</a><% end %></div>
+    <nav class="end-links" aria-label="Book navigation"><%= if index > 0 do %><a href="<%= Enum.at(chapters, index - 1)["slug"] %>.html">Previous: <%= escape(Enum.at(chapters, index - 1)["title"]) %></a><% end %><a href="index.html">All chapters</a></nav>
+  </article>
+</main>

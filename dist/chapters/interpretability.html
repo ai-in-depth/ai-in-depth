@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="When does a pattern inside a model count as a causal explanation?">
+  <meta name="theme-color" content="#fafafa">
+  <title>Testing a model circuit · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="retrieval.html" aria-label="Previous chapter">‹</a>
+    <a class="turn" href="evaluation.html" aria-label="Next chapter">›</a>
+    <a href="index.html#part-1">Foundations</a> / <span>Testing a model circuit</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#construct-a-contrast">Construct a contrast</a><a href="#patch-one-activation">Patch one activation</a><a href="#check-the-counterfactual">Check the counterfactual</a>
+    <a href="#worked-example">Worked example</a>
+    
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">317 words <span>·</span> AI in Depth <span>·</span> Chapter 08</p>
+    <h1>Testing a model circuit</h1>
+    <p class="dek">When does a pattern inside a model count as a causal explanation?</p>
+    <figure class="chapter-plate"><img src="../plates/interpretability.svg" alt="Patching the corrupted run restores half the lost logit gap." width="700" height="166"><figcaption>Fig. 08 · Normalize a restoration</figcaption></figure>
+    <p>An internal activation can predict an answer while playing little causal role in producing it. A circuit hypothesis should predict what happens under an intervention.</p>
+<h2 id="construct-a-contrast"><a href="#construct-a-contrast">Construct a contrast</a></h2>
+<p>Choose two closely matched prompts for which the model gives different answers. Record a logit difference between the target and a plausible alternative, preserving the tokenization and position alignment. Define the contrast before searching for interesting components; otherwise it is easy to tune the metric around a discovery.</p>
+<h2 id="patch-one-activation"><a href="#patch-one-activation">Patch one activation</a></h2>
+<p>Run the corrupted prompt but replace a selected activation with its counterpart from the clean run. If the clean answer recovers, the substituted signal can influence the chosen metric in that context. Patching a whole residual vector changes many features at once. Narrow the intervention and repeat on held-out prompts to test a more specific hypothesis.</p>
+<h2 id="check-the-counterfactual"><a href="#check-the-counterfactual">Check the counterfactual</a></h2>
+<p>One successful patch does not establish a unique minimal circuit. Redundant pathways can hide necessity, while out-of-distribution interventions can exaggerate it. Compare ablation, resampling and matched controls. Report individual prompt effects as well as the mean, especially when the denominator of a normalized recovery score is small.</p>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>Normalize a restoration</h2><div class="equation">recovery = (patched − corrupted) / (clean − corrupted)</div><p>Suppose the clean logit difference is +4, the corrupted value is −2, and a patch gives +1. The intervention restored 3 of the 6 lost logit units, so normalized recovery is 0.5. This describes one metric on one contrast. It is not a statement that the head performs half of the model’s reasoning.</p></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>Can recovery exceed 1?</h2><details><summary>Reveal the explanation</summary><p>Yes. The patched result can overshoot the clean one. The normalization uses two reference measurements and places no bound on the intervention’s effect.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Activation.</strong> An intermediate value computed by a model for a particular input.</li>
+<li><strong>Ablation.</strong> An intervention that removes or replaces a component’s contribution to measure its effect.</li>
+</ul>
+<p class="source"><span class="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2211.00593">Interpretability in the Wild · Wang et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/08-interpretability.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a></p>
+    <div class="next"><span class="eyebrow">Read next</span><a href="evaluation.html">Evaluating a system change →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="retrieval.html">Previous: Retrieval &amp; grounded answers</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

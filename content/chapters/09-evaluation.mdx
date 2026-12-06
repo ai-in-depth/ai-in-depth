@@ -1,0 +1,43 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "evaluation",
+  "title": "Evaluating a system change",
+  "question": "When should an offline improvement change a deployment decision?",
+  "track": "Analysis → evaluation",
+  "diagram": "Eighteen fixes and eight regressions across 200 examples give a gain of five percentage points.",
+  "example": "Decide what an average hides"
+}
+
+An evaluation starts with a decision, a population and a unit of analysis. An overall score becomes useful only when it represents the cases that matter.
+
+## Keep the comparison paired
+
+Run the baseline and candidate on the same frozen examples. Record cases both systems solve, both miss, and the two directions of disagreement. For paired binary outcomes, improvements and regressions determine the net change. A confidence interval should respect the design. When several prompts come from one document or user, resample the independent clusters together.
+
+## Separate development from evidence
+
+Use a development set for prompt and model selection. Lock a final evaluation set before comparing candidates. Repeatedly choosing the best configuration on a small test set biases the reported improvement upward. Track data provenance, possible training contamination, and whether the test distribution matches actual use.
+
+## Inspect the costs of errors
+
+Break results down by meaningful slices such as language, evidence availability and question type. Report uncertainty for small slices. Pair accuracy with latency and cost at the same workload. An average gain can coexist with a regression on a mandatory constraint; predefining the decision rule keeps the interpretation stable after the results arrive.
+
+<WorkedExample title={"Decide what an average hides"} formula={"paired change = (new wins − new losses) / evaluated examples"}>
+
+Across 200 cases, the candidate fixes 18 baseline errors and breaks 8 previously correct answers. The paired gain is 10/200 = 5 percentage points. If six regressions occur in a 12-case slice where only one case improves, that slice loses 5/12 despite the overall gain. Inspect those prompts and collect more examples before drawing a population-level conclusion.
+
+</WorkedExample>
+
+<SelfCheck question={"Why preserve pairs when estimating uncertainty?"}>
+
+Both systems see the same mix of difficult and easy cases. Resampling complete pairs preserves that dependence. Independent resampling treats shared case difficulty as if it came from unrelated draws.
+
+</SelfCheck>
+
+## Glossary
+
+- **Paired comparison.** An evaluation in which both systems are tested on the same cases.
+- **Evaluation slice.** A subset of cases sharing a property that matters for the decision.
+
+<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2211.09110">Holistic Evaluation of Language Models · Liang et al. ↗</a></p>

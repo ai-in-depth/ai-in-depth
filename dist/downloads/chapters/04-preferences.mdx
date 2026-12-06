@@ -1,0 +1,43 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "preferences",
+  "title": "Learning from preferences",
+  "question": "How can a pair of answers teach a model what people prefer?",
+  "track": "Post-training → alignment",
+  "diagram": "Policy odds of three to one and reference odds of two to one give a log margin of about 0.405.",
+  "example": "Read a DPO margin"
+}
+
+A preference example contains a prompt, a chosen response and a rejected response. It tells the model which of two completions won a comparison under a particular rubric.
+
+## Choose the supervision
+
+Supervised fine-tuning raises the likelihood of demonstrations. A comparison supplies additional structure: both responses were proposed for the same prompt, but the annotator preferred one. The rubric determines what that signal means. A label based on helpfulness can accidentally reward verbosity when longer answers look more thorough.
+
+## Compare against a reference
+
+Direct Preference Optimization compares the policy’s log odds for the pair with the corresponding odds under a frozen reference policy. A logistic loss rewards an increase in that relative margin. Sequence log probabilities are sums over response tokens; replacing them with mean token scores changes the objective. The reference provides a baseline for interpreting an otherwise arbitrary difference in sequence likelihood.
+
+## Audit the label distribution
+
+Create held-out pairs where the shorter answer is better, where both answers are plausible, and where the preferred answer acknowledges uncertainty. Break agreement rates down by category. A single win rate can hide a policy that learned a length heuristic. If annotators disagree systematically, preserve that disagreement as evidence about the task.
+
+<WorkedExample title={"Read a DPO margin"} formula={"margin = log(π(chosen)/π(rejected)) − log(ref(chosen)/ref(rejected))"}>
+
+For one prompt, suppose the policy odds are 3:1 and the reference odds are 2:1. The margin is ln(1.5) ≈ 0.405. With β = 1, the training model assigns the chosen response a preference probability of sigmoid(0.405) = 0.60. The pair’s loss is −ln(0.60) ≈ 0.51.
+
+</WorkedExample>
+
+<SelfCheck question={"Could both response probabilities decrease while the pair’s preference margin improves?"}>
+
+Yes. If the rejected probability falls proportionally further, the odds increase. Inspect likelihoods and actual generated responses alongside pairwise accuracy.
+
+</SelfCheck>
+
+## Glossary
+
+- **Reference policy.** The fixed model used as a baseline in the preference comparison.
+- **Log odds.** The natural logarithm of the ratio between two probabilities.
+
+<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2305.18290">Direct Preference Optimization · Rafailov et al. ↗</a></p>

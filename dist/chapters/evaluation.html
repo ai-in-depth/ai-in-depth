@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="When should an offline improvement change a deployment decision?">
+  <meta name="theme-color" content="#fafafa">
+  <title>Evaluating a system change · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="interpretability.html" aria-label="Previous chapter">‹</a>
+    
+    <a href="index.html#part-1">Foundations</a> / <span>Evaluating a system change</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#keep-the-comparison-paired">Keep the comparison paired</a><a href="#separate-development-from-evidence">Separate development from evidence</a><a href="#inspect-the-costs-of-errors">Inspect the costs of errors</a>
+    <a href="#worked-example">Worked example</a>
+    
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">347 words <span>·</span> AI in Depth <span>·</span> Chapter 09</p>
+    <h1>Evaluating a system change</h1>
+    <p class="dek">When should an offline improvement change a deployment decision?</p>
+    <figure class="chapter-plate"><img src="../plates/evaluation.svg" alt="Eighteen fixes and eight regressions across 200 examples give a gain of five percentage points." width="700" height="166"><figcaption>Fig. 09 · Decide what an average hides</figcaption></figure>
+    <p>An evaluation starts with a decision, a population and a unit of analysis. An overall score becomes useful only when it represents the cases that matter.</p>
+<h2 id="keep-the-comparison-paired"><a href="#keep-the-comparison-paired">Keep the comparison paired</a></h2>
+<p>Run the baseline and candidate on the same frozen examples. Record cases both systems solve, both miss, and the two directions of disagreement. For paired binary outcomes, improvements and regressions determine the net change. A confidence interval should respect the design. When several prompts come from one document or user, resample the independent clusters together.</p>
+<h2 id="separate-development-from-evidence"><a href="#separate-development-from-evidence">Separate development from evidence</a></h2>
+<p>Use a development set for prompt and model selection. Lock a final evaluation set before comparing candidates. Repeatedly choosing the best configuration on a small test set biases the reported improvement upward. Track data provenance, possible training contamination, and whether the test distribution matches actual use.</p>
+<h2 id="inspect-the-costs-of-errors"><a href="#inspect-the-costs-of-errors">Inspect the costs of errors</a></h2>
+<p>Break results down by meaningful slices such as language, evidence availability and question type. Report uncertainty for small slices. Pair accuracy with latency and cost at the same workload. An average gain can coexist with a regression on a mandatory constraint; predefining the decision rule keeps the interpretation stable after the results arrive.</p>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>Decide what an average hides</h2><div class="equation">paired change = (new wins − new losses) / evaluated examples</div><p>Across 200 cases, the candidate fixes 18 baseline errors and breaks 8 previously correct answers. The paired gain is 10/200 = 5 percentage points. If six regressions occur in a 12-case slice where only one case improves, that slice loses 5/12 despite the overall gain. Inspect those prompts and collect more examples before drawing a population-level conclusion.</p></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>Why preserve pairs when estimating uncertainty?</h2><details><summary>Reveal the explanation</summary><p>Both systems see the same mix of difficult and easy cases. Resampling complete pairs preserves that dependence. Independent resampling treats shared case difficulty as if it came from unrelated draws.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Paired comparison.</strong> An evaluation in which both systems are tested on the same cases.</li>
+<li><strong>Evaluation slice.</strong> A subset of cases sharing a property that matters for the decision.</li>
+</ul>
+<p class="source"><span class="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2211.09110">Holistic Evaluation of Language Models · Liang et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/09-evaluation.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a></p>
+    <div class="next"><a href="../index.html#experiments">Explore the experiments →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="interpretability.html">Previous: Testing a model circuit</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

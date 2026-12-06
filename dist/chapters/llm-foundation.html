@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="How does a Transformer turn a prompt into a probability distribution over the next token?">
+  <meta name="theme-color" content="#fafafa">
+  <title>LLM foundation · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="embeddings-and-retrieval.html" aria-label="Previous chapter">‹</a>
+    <a class="turn" href="diffusion.html" aria-label="Next chapter">›</a>
+    <a href="index.html#part-1">Foundations</a> / <span>LLM foundation</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#01-next-token-prediction-the-autoregressive-loop">01 — Next-token prediction &amp; the autoregressive loop</a><a href="#02-inside-a-transformer-causal-self-attention">02 — Inside a Transformer: Causal Self-Attention</a><a href="#03-orbit-a-3d-transformer-architecture">03 — Orbit a 3D Transformer Architecture</a><a href="#04-from-logits-to-words-softmax-temperature-top-k">04 — From logits to words: Softmax, Temperature &amp; Top-K</a><a href="#05-pre-training-post-training-scaling-laws">05 — Pre-training, Post-training &amp; Scaling Laws</a><a href="#06-prefill-decode-the-kv-cache">06 — Prefill, Decode &amp; the KV Cache</a>
+    <a href="#worked-example">Worked example</a>
+    <a href="#lab">Interactive experiment</a>
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">715 words <span>·</span> AI in Depth <span>·</span> Chapter 05</p>
+    <h1>LLM foundation</h1>
+    <p class="dek">How does a Transformer turn a prompt into a probability distribution over the next token?</p>
+    <figure class="chapter-plate"><img src="../plates/llm-foundation.svg" alt="Token embeddings pass through causal self-attention, MLP layers, and an LM head to score every vocabulary token." width="700" height="166"><figcaption>Fig. 05 · Budgeting KV cache memory for one sequence</figcaption></figure>
+    <p>At its core, a Large Language Model (LLM) is an <strong>autoregressive next-token predictor</strong>. Given a sequence of tokens <code>x₁, x₂, …, xₜ</code>, it computes a probability distribution over the entire vocabulary for what <code>xₜ₊₁</code> should be—and repeats that loop one token at a time.</p>
+<h2 id="01-next-token-prediction-the-autoregressive-loop"><a href="#01-next-token-prediction-the-autoregressive-loop">01 — Next-token prediction &amp; the autoregressive loop</a></h2>
+<p>An LLM does not plan a whole paragraph in one shot. Each forward pass produces <strong>one</strong> probability distribution for the next token. The runtime samples (or greedily picks) a token, appends it to the sequence, and runs the next step until it emits a stop token (<code>&lt;|endoftext|&gt;</code>) or hits the token limit.</p>
+<h2 id="02-inside-a-transformer-causal-self-attention"><a href="#02-inside-a-transformer-causal-self-attention">02 — Inside a Transformer: Causal Self-Attention</a></h2>
+<p>In a Transformer, every token embedding produces three learned projections: <strong>Query (<code>Q</code>)</strong>, <strong>Key (<code>K</code>)</strong>, and <strong>Value (<code>V</code>)</strong>:</p>
+<ul>
+<li><strong>Compatibility (<code>Q · Kᵀ / √d</code>):</strong> Measures how relevant earlier token <code>j</code> is to current token <code>i</code>.</li>
+<li><strong>Causal mask:</strong> Sets future positions (<code>j &gt; i</code>) to <code>-∞</code> before softmax so a token can only attend to itself and the past.</li>
+<li><strong>Weighted mix (<code>softmax(...) · V</code>):</strong> Pulls contextual meaning into the current token&#x27;s representation (letting <code>&quot;bank&quot;</code> absorb <code>&quot;river&quot;</code> or <code>&quot;loan&quot;</code>).</li>
+</ul>
+<p>Click any token below in <strong>D3.js</strong> to inspect its causal attention weights over preceding tokens.</p>
+<div data-ai-widget="ch5-attn-d3"></div>
+<h2 id="03-orbit-a-3d-transformer-architecture"><a href="#03-orbit-a-3d-transformer-architecture">03 — Orbit a 3D Transformer Architecture</a></h2>
+<p>Each Transformer block combines <strong>Multi-Head Self-Attention</strong> (mixing information <em>across</em> tokens) with a <strong>Feed-Forward MLP</strong> (transforming information <em>within</em> each token), connected by a <strong>residual stream</strong> and <strong>LayerNorm / RMSNorm</strong>.</p>
+<p>Drag the <strong>3D Transformer</strong> below to orbit, scroll to zoom, and click <strong>Pulse forward pass</strong> to trace tensors from embeddings up to next-token logits.</p>
+<div data-ai-widget="ch5-transformer3d"></div>
+<h2 id="04-from-logits-to-words-softmax-temperature-top-k"><a href="#04-from-logits-to-words-softmax-temperature-top-k">04 — From logits to words: Softmax, Temperature &amp; Top-K</a></h2>
+<p>The final linear layer (<strong>LM Head</strong>) outputs raw, unnormalized scores called <strong>logits</strong> (one per vocabulary entry). <strong>Softmax</strong> turns logits into probabilities summing to <code>1.0</code>.</p>
+<p>Adjust <strong>Temperature</strong> and <strong>Top-K</strong> below in <strong>D3.js</strong> to see how decoding parameters reshape the next-token distribution:</p>
+<ul>
+<li><strong>Low temperature (<code>0.1</code>–<code>0.3</code>):</strong> Sharpens the peak—ideal for code, extraction, and factual RAG.</li>
+<li><strong>High temperature (<code>1.0</code>+):</strong> Flattens the distribution—more diverse and creative, but higher hallucination risk.</li>
+<li><strong>Top-K / Top-P (nucleus):</strong> Truncates the long tail so unlikely garbage tokens are never sampled.</li>
+</ul>
+<div data-ai-widget="ch5-sampling-d3"></div>
+<h2 id="05-pre-training-post-training-scaling-laws"><a href="#05-pre-training-post-training-scaling-laws">05 — Pre-training, Post-training &amp; Scaling Laws</a></h2>
+<table><thead><tr><th>Stage</th><th>Objective</th><th>Data</th><th>Result</th></tr></thead><tbody><tr><td><strong>Pre-training</strong></td><td>Next-token cross-entropy loss</td><td>Trillions of raw web, book, and code tokens</td><td><strong>Base model</strong> (knowledgeable, completes text, doesn&#x27;t follow chat instructions)</td></tr><tr><td><strong>SFT (Supervised Fine-Tuning)</strong></td><td>Next-token loss on curated dialogues</td><td>Thousands–millions of <code>(prompt, ideal_response)</code> pairs</td><td><strong>Instruct model</strong> (follows directions and formats)</td></tr><tr><td><strong>Alignment (RLHF / DPO)</strong></td><td>Maximize human preference margin</td><td><code>(prompt, chosen, rejected)</code> preference pairs</td><td><strong>Aligned assistant</strong> (helpful, concise, refuses unsafe requests)</td></tr></tbody></table>
+<p>Under <strong>Chinchilla scaling laws</strong>, compute-optimal pre-training balances model size (<code>N</code> parameters) and training tokens (<code>D ≈ 20 × N</code>). Smaller models trained on <em>more</em> tokens (like <code>Llama 3 8B</code> on 15T tokens) are cheaper to serve at inference time.</p>
+<h2 id="06-prefill-decode-the-kv-cache"><a href="#06-prefill-decode-the-kv-cache">06 — Prefill, Decode &amp; the KV Cache</a></h2>
+<p>Serving an LLM splits into two phases with very different hardware bottlenecks:</p>
+<ul>
+<li><strong>Prefill:</strong> Processes all prompt tokens in parallel (compute-bound) and populates the <strong>Key/Value (KV) cache</strong> at every layer.</li>
+<li><strong>Decode:</strong> Generates one output token per step (memory-bandwidth-bound), appending new <code>K</code>/<code>V</code> vectors while reusing cached prefix tensors.</li>
+</ul>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>Budget one sequence</h2><div class="equation">KV bytes = 2 × layers × tokens × KV heads × head width × bytes/element</div><p>With 32 layers, 8 KV heads, head width 128, two-byte elements (<code>fp16</code>), and 4,096 tokens, the cache takes <code>536,870,912</code> bytes, or <strong>512 MiB</strong>. Eight equally long concurrent sequences require <strong>4 GiB</strong> of KV cache before model weights or activations.</p></section>
+<section class="lab" id="lab" data-lab="inference"><p class="eyebrow">Interactive experiment</p><h2>Budget a single sequence</h2><p>Hold 32 layers, 8 KV heads, head width 128, and two-byte elements fixed. Each new token adds 128 KiB.</p><label for="parameter">Cached tokens</label><input id="parameter" type="range" min="1024" max="32768" step="1024" value="4096"/><output for="parameter"></output><div class="bars"></div><p class="lab-result" aria-live="polite"></p><noscript>Enable JavaScript to change the experiment. The worked example gives the starting calculation.</noscript></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>What happens if context length doubles while the number of KV heads halves?</h2><details><summary>Reveal the explanation</summary><p>The logical KV cache size stays constant when every other factor is fixed, though attention compute and model quality can still change.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Autoregressive generation.</strong> Predicting one token at a time and feeding each generated token back as input for the next step.</li>
+<li><strong>Logits.</strong> Raw, unnormalized scores output by the final linear layer before softmax converts them into probabilities.</li>
+<li><strong>Grouped-Query Attention (GQA).</strong> Sharing each Key/Value head across multiple Query heads to shrink KV cache memory without hurting quality.</li>
+</ul>
+<p class="source"><span class="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need · Vaswani et al. ↗</a> · <a href="https://arxiv.org/abs/2309.06180">PagedAttention · Kwon et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/05-LLM-foundation.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a></p>
+    <div class="next"><span class="eyebrow">Read next</span><a href="diffusion.html">Learning to remove noise →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="embeddings-and-retrieval.html">Previous: Embeddings and retrieval</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

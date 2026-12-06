@@ -1,0 +1,34 @@
+<main class="wrap cover" id="main">
+  <header class="masthead">
+    <h1><img src="masthead.svg" alt="AI in Depth" width="570" height="70"></h1>
+    <p>An illustrated reference manual for understanding AI engineering.<br>From foundational models and the full software stack to tokenization and reliable systems.</p>
+    <nav aria-label="Guide navigation"><a href="chapters/index.html">Contents</a> · <a href="#experiments">Experiments</a> · <a href="downloads/ai-in-depth-mdx.zip" download>Download MDX</a></nav>
+  </header>
+  <hr>
+  <figure class="cover-plate"><img src="attention-plate.svg" alt="An exploded schematic of an attention head. Compatibility scores become normalized weights, which mix the value vectors." width="820" height="640"></figure>
+  <div class="introduction">
+    <div><p>A language model on its own is just a mathematical function. Turning it into a product people can rely on requires context, tools, validation, and systems engineering.</p>
+    <p>Start with <a href="chapters/ai-engineering.html">what AI engineering is</a>, trace a request through <a href="chapters/attention.html">the AI engineering stack</a>, and inspect how <a href="chapters/tokenizer.html">tokenizers turn text into numbers</a>.</p></div>
+    <div><p>Knowing how a model produces an answer raises another question: how do we know the answer is any good? Later chapters trace retrieval, interpretability, and evaluation.</p>
+    <p>Each chapter includes worked calculations and interactive 3D, D3.js, and Python notebook labs you can experiment with yourself.</p></div>
+  </div>
+  <div class="divider"><span>AI in Depth</span></div>
+  <figure class="landscape"><img src="landscape.svg" width="600" height="354" alt="A probability surface with two peaks."><figcaption>FIG. 02 · Probability landscape. Height shows density. Volume over a region gives its probability.</figcaption></figure>
+  <section class="index-section" id="contents">
+    <h2><a class="heading-link" href="chapters/index.html">Table of contents.</a></h2>
+    <p><a href="chapters/index.html">Browse the illustrated index</a></p>
+    <div class="index">
+      <%= for {{part, subtitle}, group} <- Enum.zip([{"Foundations","AI engineering, the stack, tokenization and retrieval"}], [Enum.with_index(chapters, 1)]) do %>
+        <section class="part" style="grid-column: 1 / -1;"><h3><%= part %></h3><p><%= subtitle %></p>
+        <ol start="<%= elem(hd(group), 1) %>"><%= for {item, _index} <- group do %>
+          <li><a href="chapters/<%= item["slug"] %>.html"><span><%= escape(item["title"]) %></span><i></i><small><%= item["words"] %> words</small></a></li>
+        <% end %></ol></section>
+      <% end %>
+    </div>
+  </section>
+  <section id="experiments"><h2>Experiments.</h2>
+    <div class="experiments"><%= for {slug, title, hint} <- [{"ai-engineering", "Orbit 3D network & stack", "Rotate a 3D neural network, pulse signals, and inspect layers."}, {"attention", "Walk the AI engineering stack", "Trace a request across 8 layers and budget model memory."}, {"tokenizer", "Tiktokenizer & BPE merge tree", "Split text across encodings and orbit 3D embeddings."}, {"inference", "Budget the KV cache", "Grow the context and measure the memory cost."}, {"diffusion", "Add noise to a signal", "Inspect the signal and noise terms separately."}] do %>
+      <a href="chapters/<%= slug %>.html#main"><span><%= title %></span><span><%= hint %></span></a>
+    <% end %></div>
+  </section>
+</main>

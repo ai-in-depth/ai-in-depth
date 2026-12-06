@@ -1,0 +1,1 @@
+{application,field_notes,[{modules,['Elixir.FieldNotes','Elixir.Mix.Tasks.Site.Build','Elixir.Mix.Tasks.Site.Serve']},{optional_applications,[]},{applications,[kernel,stdlib,elixir,eex,inets]},{description,"field_notes"},{registered,[]},{vsn,"1.0.0"}]}.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="<%= escape(description) %>">
+  <meta name="theme-color" content="#fafafa">
+  <title><%= escape(title) %></title>
+  <link rel="icon" href="<%= prefix %>mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="<%= prefix %>site.css">
+  <script defer src="<%= prefix %>d3.min.js"></script>
+  <script defer src="<%= prefix %>labs.js"></script>
+  <script defer src="<%= prefix %>reader.js"></script>
+  <link rel="stylesheet" href="<%= prefix %>reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <%= if prefix != "" do %>
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  <% end %>
+  <%= body %>
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="<%= prefix %>index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

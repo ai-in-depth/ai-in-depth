@@ -1,0 +1,110 @@
+defmodule FieldNotes do
+  require EEx
+  @root Path.expand("..", __DIR__)
+  @templates Path.join(@root, "templates")
+  EEx.function_from_file(:defp, :layout, Path.join(@templates, "layout.html.eex"), [
+    :title,
+    :description,
+    :body,
+    :prefix
+  ])
+
+  EEx.function_from_file(:defp, :home, Path.join(@templates, "home.html.eex"), [:chapters])
+
+  EEx.function_from_file(:defp, :chapter, Path.join(@templates, "chapter.html.eex"), [
+    :item,
+    :index,
+    :chapters
+  ])
+
+  EEx.function_from_file(:defp, :contents, Path.join(@templates, "contents.html.eex"), [:chapters])
+
+  defp parts do
+    [
+      {"Foundations",
+       "Learn what AI engineering is, trace a request through the full stack, see how tokenizers turn text into numbers, and explore embeddings and retrieval."}
+    ]
+  end
+
+  def build! do
+    {rendered, status} = System.cmd("node", ["scripts/render-mdx.mjs"], cd: @root)
+
+    if status != 0,
+      do: raise("MDX compilation failed. Install the locked dependencies with npm ci.")
+
+    chapters = JSON.decode!(rendered)
+    output = Path.join(@root, "dist")
+    File.mkdir_p!(Path.join(output, "chapters"))
+    File.cp_r!(Path.join(@root, "public"), output)
+    downloads = Path.join(output, "downloads")
+    File.mkdir_p!(downloads)
+    File.cp_r!(Path.join(@root, "content/chapters"), Path.join(downloads, "chapters"))
+    File.cp_r!(Path.join(@root, "content/workshop"), Path.join(downloads, "workshop"))
+
+    sources = for item <- chapters, do: "content/chapters/" <> item["filename"]
+
+    shared = [
+      "content/components.mjs",
+      "public/labs.js",
+      "public/site.css",
+      "scripts/render-mdx.mjs",
+      "package.json",
+      "package-lock.json",
+      "README.md"
+    ]
+
+    entries =
+      Enum.map(sources ++ shared, fn name ->
+        {String.to_charlist(name), File.read!(Path.join(@root, name))}
+      end)
+
+    {:ok, _} =
+      :zip.create(String.to_charlist(Path.join(downloads, "ai-in-depth-mdx.zip")), entries)
+
+    File.write!(
+      Path.join(output, "index.html"),
+      layout(
+        "AI in Depth",
+        "An illustrated field guide to modern AI systems.",
+        home(chapters),
+        ""
+      )
+    )
+
+    File.write!(
+      Path.join([output, "chapters", "index.html"]),
+      layout(
+        "Table of contents · AI in Depth",
+        "Browse every chapter by subject or preview.",
+        contents(chapters),
+        "../"
+      )
+    )
+
+    for {item, index} <- Enum.with_index(chapters) do
+      destination = Path.join([output, "chapters", item["slug"] <> ".html"])
+
+      File.write!(
+        destination,
+        layout(
+          item["title"] <> " · AI in Depth",
+          item["question"],
+          chapter(item, index, chapters),
+          "../"
+        )
+      )
+    end
+
+    output
+  end
+
+  defp number(index), do: index |> Integer.to_string() |> String.pad_leading(2, "0")
+
+  defp escape(text),
+    do:
+      text
+      |> String.replace("&", "&amp;")
+      |> String.replace("<", "&lt;")
+      |> String.replace(">", "&gt;")
+      |> String.replace("\"", "&quot;")
+end

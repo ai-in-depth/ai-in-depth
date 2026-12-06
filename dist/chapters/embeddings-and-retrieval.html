@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="How do dense vectors turn meaning into geometry—and how does retrieval find the right context?">
+  <meta name="theme-color" content="#fafafa">
+  <title>Embeddings and retrieval · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="tokenizer.html" aria-label="Previous chapter">‹</a>
+    <a class="turn" href="llm-foundation.html" aria-label="Next chapter">›</a>
+    <a href="index.html#part-1">Foundations</a> / <span>Embeddings and retrieval</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#01-from-discrete-tokens-to-continuous-geometry">01 — From discrete tokens to continuous geometry</a><a href="#02-three-rulers-for-the-same-points">02 — Three rulers for the same points</a><a href="#03-orbit-a-3d-semantic-retrieval-space">03 — Orbit a 3D semantic retrieval space</a><a href="#04-chunking-indexing-ann-search">04 — Chunking, indexing &amp; ANN search</a><a href="#05-hybrid-retrieval-cross-encoder-reranking">05 — Hybrid retrieval &amp; cross-encoder reranking</a><a href="#06-evaluating-retrieval-separately-from-generation">06 — Evaluating retrieval separately from generation</a><a href="#07-vector-databases-in-practice">07 — Vector databases in practice</a><a href="#08-python-lab-with-milvus-object-object">08 — Python lab with Milvus (,[object Object],)</a><a href="#09-project-1-local-rag-with-milvus-attu-docker-model-runner">09 — Project 1: Local RAG with Milvus, Attu &amp; Docker Model Runner</a><a href="#10-agentic-private-data-search-object-object">10 — Agentic Private Data Search (,[object Object],)</a>
+    <a href="#worked-example">Worked example</a>
+    
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">2192 words <span>·</span> AI in Depth <span>·</span> Chapter 04</p>
+    <h1>Embeddings and retrieval</h1>
+    <p class="dek">How do dense vectors turn meaning into geometry—and how does retrieval find the right context?</p>
+    <figure class="chapter-plate"><img src="../plates/embeddings-and-retrieval.svg" alt="Documents are chunked, embedded into vectors, indexed, and ranked by similarity against a query vector." width="700" height="166"><figcaption>Fig. 04 · Cosine similarity vs. dot product on normalized vectors</figcaption></figure>
+    <p>A vector embedding represents a piece of content as a list of numbers. Search compares a query&#x27;s vector with document vectors to choose candidates. Here you&#x27;ll score the same points three ways and see how the comparison rule changes their ranking.</p>
+<p>In the previous lesson, we chose two features ourselves. A learned embedding has many more coordinates, usually without names we can interpret. <strong>Semantic space</strong> is our name for the resulting geometry when those representations capture useful relationships in meaning.</p>
+<p>That geometry depends on training. It is not a universal map of what every sentence means.</p>
+<h2 id="01-from-discrete-tokens-to-continuous-geometry"><a href="#01-from-discrete-tokens-to-continuous-geometry">01 — From discrete tokens to continuous geometry</a></h2>
+<p>An embedding model (a bi-encoder transformer) reads a sequence of tokens and pools their hidden states—typically via <strong>mean pooling</strong> over non-padding tokens or taking a special <code>[CLS]</code> / end-of-sequence token—into a single fixed-length vector in <code>ℝᵈ</code> (commonly 384 to 3,072 dimensions).</p>
+<p>During training with <strong>contrastive learning (InfoNCE)</strong>, the model is shown <code>(query, positive_passage, hard_negatives...)</code> batches and trained to pull matching pairs together in vector space while pushing unrelated passages apart.</p>
+<h2 id="02-three-rulers-for-the-same-points"><a href="#02-three-rulers-for-the-same-points">02 — Three rulers for the same points</a></h2>
+<p>Consider a query vector <code>Q = [1, 0]</code>, and two document vectors: <code>A = [2, 0]</code> and <code>B = [1, 1]</code>. These numbers are invented so that you can follow the arithmetic:</p>
+<ul>
+<li><strong>Euclidean distance</strong> measures straight-line separation. <code>Q</code> is <code>1</code> unit from <code>A</code> and <code>1</code> unit from <code>B</code>. It declares a <strong>tie</strong>.</li>
+<li><strong>Dot product</strong> multiplies matching coordinates and adds the results. <code>Q · A</code> is <code>1 × 2 + 0 × 0 = 2</code>. <code>Q · B</code> is <code>1 × 1 + 0 × 1 = 1</code>. If we rank by larger dot products, <strong>A wins</strong>.</li>
+<li><strong>Cosine similarity</strong> divides the dot product by the lengths of the two vectors (<code>‖u‖ · ‖v‖</code>), comparing their directions while removing their lengths. <code>Q</code> and <code>A</code> point the same way, so their cosine similarity is <code>1</code>. <code>B</code> points diagonally, giving a cosine similarity of <code>1 / √2 ≈ 0.707</code>.</li>
+</ul>
+<p>Switch between the three rulers below in <strong>D3.js</strong>—or adjust <code>A</code> and <code>B</code>—to see how the comparison rule changes the ranking.</p>
+<div data-ai-widget="ch4-sim-d3"></div>
+<p>Notice a key property: when vectors are <strong>L2-normalized</strong> (<code>‖u‖ = ‖v‖ = 1</code>), cosine similarity and dot product are <strong>identical</strong>:</p>
+<div class="equation">cos(θ) = (u · v) / (‖u‖ · ‖v‖) = u · v</div>
+<h2 id="03-orbit-a-3d-semantic-retrieval-space"><a href="#03-orbit-a-3d-semantic-retrieval-space">03 — Orbit a 3D semantic retrieval space</a></h2>
+<p>In a vector database, your query is embedded into the same space as every document chunk, and the system returns the <strong>Top-K nearest neighbors</strong>.</p>
+<p>Drag the <strong>3D retrieval space</strong> below to orbit, scroll to zoom, and switch queries to watch the glowing similarity beams connect to the closest manual chunks.</p>
+<div data-ai-widget="ch4-embed3d"></div>
+<h2 id="04-chunking-indexing-ann-search"><a href="#04-chunking-indexing-ann-search">04 — Chunking, indexing &amp; ANN search</a></h2>
+<p>Before embedding a 200-page manual, you split it into <strong>chunks</strong> (often 256–512 tokens with 10–20% overlap):</p>
+<ul>
+<li><strong>Too small (e.g., 1 sentence):</strong> Loses surrounding context like which printer model the step applies to.</li>
+<li><strong>Too large (e.g., 10 pages):</strong> Dilutes the pooled vector across unrelated topics and wastes LLM context budget.</li>
+</ul>
+<p>At scale (millions of chunks), exact brute-force search (<code>O(N · d)</code>) is too slow. Vector indexes use <strong>Approximate Nearest Neighbor (ANN)</strong> algorithms:</p>
+<ul>
+<li><strong>HNSW (Hierarchical Navigable Small World):</strong> A multi-layer proximity graph that jumps across coarse highways at top layers and refines locally at the bottom layer.</li>
+<li><strong>IVF + PQ (Inverted File + Product Quantization):</strong> Clusters vectors into Voronoi cells and compresses sub-vectors to fit large indexes in RAM.</li>
+</ul>
+<h2 id="05-hybrid-retrieval-cross-encoder-reranking"><a href="#05-hybrid-retrieval-cross-encoder-reranking">05 — Hybrid retrieval &amp; cross-encoder reranking</a></h2>
+<p>Dense embeddings excel at <strong>paraphrases and concepts</strong>, but they often blur exact identifiers like part numbers (<code>RJ-200</code>), error codes (<code>ERR_409</code>), or SKUs. Production RAG systems combine <strong>BM25 lexical search</strong> with <strong>dense vector search</strong> using <strong>Reciprocal Rank Fusion (RRF)</strong>:</p>
+<div class="equation">RRF(d) = Σ 1 / (k + rank_r(d))   for r ∈ {BM25, Dense}</div>
+<p>Adjust the <strong>Lexical vs. Semantic</strong> blend below in <strong>D3.js</strong> to see how hybrid search surfaces the exact part-number chunk that pure semantic search might rank lower.</p>
+<div data-ai-widget="ch4-hybrid-d3"></div>
+<p>After fusing the top 20–50 candidates, a slower but more accurate <strong>cross-encoder reranker</strong> reads <code>(query, chunk)</code> jointly through full self-attention and selects the final Top-K passages for the prompt.</p>
+<h2 id="06-evaluating-retrieval-separately-from-generation"><a href="#06-evaluating-retrieval-separately-from-generation">06 — Evaluating retrieval separately from generation</a></h2>
+<p>If your RAG system gives a wrong answer, you need to know whether the <strong>retriever</strong> failed to fetch the page or the <strong>LLM</strong> failed to read it. Measure retrieval directly:</p>
+<table><thead><tr><th>Metric</th><th>What it measures</th><th>When to use it</th></tr></thead><tbody><tr><td><strong>Recall@K</strong></td><td>Fraction of relevant chunks found in the Top-K</td><td>Ensuring the right manual page actually enters the prompt</td></tr><tr><td><strong>MRR (Mean Reciprocal Rank)</strong></td><td><code>1 / rank</code> of the <em>first</em> relevant chunk</td><td>Single-answer QA where one fact is enough</td></tr><tr><td><strong>NDCG@K</strong></td><td>Graded relevance weighted by <code>log₂(rank + 1)</code></td><td>Multi-document synthesis where order matters</td></tr></tbody></table>
+<h2 id="07-vector-databases-in-practice"><a href="#07-vector-databases-in-practice">07 — Vector databases in practice</a></h2>
+<p>In production, you rarely store embeddings in a raw NumPy array. A <strong>vector database</strong> (such as Qdrant, Milvus, Pinecone, Weaviate, or PostgreSQL with <code>pgvector</code>) pairs an <strong>ANN index</strong> with <strong>metadata storage</strong> and <strong>quantization</strong>:</p>
+<table><thead><tr><th>Component</th><th>What it stores or does</th><th>Why it matters</th></tr></thead><tbody><tr><td><strong>Record payload</strong></td><td><code>(id, vector, text, metadata)</code></td><td>Keeps source text and attributes (<code>model</code>, <code>tenant_id</code>, <code>updated_at</code>) together</td></tr><tr><td><strong>Metadata filtering</strong></td><td>Pre-filtering or post-filtering on structured fields</td><td>Prevents a <code>P100</code> manual page from leaking into a <code>P200</code> support query</td></tr><tr><td><strong>Scalar / binary quantization</strong></td><td>Compresses <code>float32</code> vectors to <code>int8</code> (4×) or 1-bit (32×)</td><td>Fits millions of vectors in RAM while keeping Top-K recall high</td></tr></tbody></table>
+<p>If your dataset is under a few hundred thousand chunks and already lives in PostgreSQL, <code>pgvector</code> keeps operations simple. Dedicated vector databases shine when you need distributed sharding, streaming upserts, or sub-20 ms filtered ANN search at tens of millions of vectors.</p>
+<p>To automate turning raw files (text, images, audio, or video) into Milvus vectors, pipeline frameworks such as <a href="https://towhee.io">Towhee</a> (<code>towhee.io</code>) express embedding + indexing as a declarative chain:</p>
+<pre><code class="language-python">from towhee import pipe, ops
+
+p = (
+    pipe.input(&quot;text&quot;)
+    .map(&quot;text&quot;, &quot;vec&quot;, ops.text_embedding.dpr(model_name=&quot;facebook/dpr-ctx_encoder-single-nq-base&quot;))
+    .map((&quot;text&quot;, &quot;vec&quot;), &quot;res&quot;, ops.ann_insert.milvus_client(host=&quot;127.0.0.1&quot;, port=&quot;19530&quot;, collection_name=&quot;printer_manual&quot;))
+    .output(&quot;res&quot;)
+)
+</code></pre>
+<h2 id="08-python-lab-with-milvus-object-object"><a href="#08-python-lab-with-milvus-object-object">08 — Python lab with Milvus (<code>vector-database.ipynb</code>)</a></h2>
+<p>Browse the complete Python implementation from <a href="../downloads/workshop/vector-database.ipynb">vector-database.ipynb</a> below—building <code>MiniVectorDB</code> with metadata filtering, hybrid BM25 + dense RRF, <code>int8</code> scalar quantization, <strong>Milvus Lite</strong> (<code>pymilvus</code> <code>MilvusClient</code>), and three <a href="https://milvus.io/bootcamp">Milvus Bootcamp</a> mini-projects (RAG QA, Hybrid <code>RRFRanker</code>, and Reverse Image Search)—or download the notebook to run it locally.</p>
+<div data-notebook="../downloads/workshop/vector-database.ipynb"></div>
+<h2 id="09-project-1-local-rag-with-milvus-attu-docker-model-runner"><a href="#09-project-1-local-rag-with-milvus-attu-docker-model-runner">09 — Project 1: Local RAG with Milvus, Attu &amp; Docker Model Runner</a></h2>
+<p>For a full containerized setup, see <code>project-1/</code> in this repository. It wires together a local vector database, web UI, and GPU-accelerated inference engine:</p>
+<table><thead><tr><th>Component</th><th>Endpoint / Model</th><th>Why we need it</th></tr></thead><tbody><tr><td><strong>Milvus Standalone</strong></td><td><code>localhost:19530</code></td><td>Indexes vectors (HNSW/IVF) and runs fast cosine search with metadata filtering (<code>model == &quot;P200&quot;</code>).</td></tr><tr><td><strong><code>etcd</code> &amp; <code>MinIO</code></strong></td><td><code>2379</code> / <code>9000</code></td><td><code>etcd</code> tracks Milvus collection/segment metadata; <code>MinIO</code> persists vector data and index files via S3.</td></tr><tr><td><strong>Attu</strong></td><td><code>http://localhost:8000</code></td><td>Visual web UI (<code>MILVUS_URL=milvus:19530</code>) to inspect collections, vectors, and metadata.</td></tr><tr><td><strong>Docker Model Runner (Embed)</strong></td><td><code>bge-small-en-v1.5-gguf</code></td><td>Converts text into 384D vectors so <code>&quot;tell me about printer&quot;</code> matches <code>&quot;Indicator Lights&quot;</code>.</td></tr><tr><td><strong>Docker Model Runner (Chat)</strong></td><td><code>SmolLM2-360M-Instruct-GGUF</code></td><td>Reads retrieved chunks and writes a grounded natural-language answer.</td></tr></tbody></table>
+<h3>What <code>docker-compose.yml</code> does</h3>
+<p>A single container runs one process, while Milvus requires multiple coordinated services. <code>project-1/docker-compose.yml</code> defines and wires them together on a private network:</p>
+<ul>
+<li><strong><code>services:</code></strong> — Launches <code>etcd</code>, <code>minio</code>, <code>milvus</code>, and <code>attu</code> on a shared Docker network so containers reach each other by service name (<code>etcd:2379</code>, <code>minio:9000</code>, <code>milvus:19530</code>).</li>
+<li><strong><code>ports: &quot;HOST:CONTAINER&quot;</code></strong> — Maps container ports to your Mac (<code>19530:19530</code> for <code>rag_qa.py</code>, <code>8000:3000</code> for Attu at <code>http://localhost:8000</code>).</li>
+<li><strong><code>volumes:</code></strong> — Named persistent volumes (<code>etcd_data</code>, <code>minio_data</code>, <code>milvus_data</code>) so indexed vectors survive container restarts.</li>
+<li><strong><code>user: &quot;0:0&quot;</code> (on <code>minio</code>)</strong> — Runs MinIO as <code>root</code> inside the container so it can write to the <code>minio_data</code> volume without permission errors.</li>
+<li><strong><code>depends_on:</code> &amp; <code>healthcheck:</code></strong> — Orders startup (<code>milvus</code> waits for <code>etcd</code> and <code>minio</code>; <code>attu</code> waits for <code>milvus</code>) and probes readiness (<code>curl</code> / <code>etcdctl</code>).</li>
+<li><strong><code>security_opt: [&quot;seccomp:unconfined&quot;]</code> (on <code>milvus</code>)</strong> — Relaxes the default Linux syscall filter so Milvus&#x27;s C++ vector-index engine runs without blocked syscalls.</li>
+</ul>
+<h3>What Docker Model Runner does</h3>
+<p><strong>Docker Model Runner (DMR)</strong> is Docker Desktop&#x27;s built-in local inference engine. Instead of running LLMs inside a Linux VM container without host GPU acceleration, DMR runs <code>llama.cpp</code> directly on your host with Metal/GPU acceleration and exposes an <strong>OpenAI-compatible HTTP API</strong> at <code>http://localhost:12434/engines/llama.cpp/v1</code>. Both <code>bge-small-en-v1.5-gguf</code> and <code>SmolLM2-360M-Instruct-GGUF</code> are quantized <strong>GGUF</strong> files—compact single-file models built for fast local inference—so <code>rag_qa.py</code> can use the standard <code>openai</code> Python SDK unchanged.</p>
+<h3>How <code>rag_qa.py</code> runs RAG &amp; embeddings</h3>
+<ol>
+<li><strong>Chunking (<code>load_chunks</code>):</strong> Reads all Markdown files in <code>project-1/data/</code> (<code>printer_manual.md</code> and <code>internal_policy.md</code>), splits on <code>\n## </code> into 9 chunks, and attaches <code>model</code> and <code>source</code> metadata.</li>
+<li><strong>Embedding (<code>embed_texts</code>):</strong> Calls <code>llm_client.embeddings.create(...)</code> on <code>bge-small-en-v1.5-gguf</code> to turn each chunk into a 384-dimensional vector.</li>
+<li><strong>Indexing (<code>index_manual</code>):</strong> Creates the <code>printer_manual</code> collection in Milvus (<code>dimension=384</code>, <code>metric_type=&quot;COSINE&quot;</code>) and inserts <code>{id, text, model, source, vector}</code> rows.</li>
+<li><strong>Filtered retrieval (<code>answer_question</code>):</strong> Embeds your question into a 384D query vector <code>q_vec</code> and runs <code>milvus.search(..., filter=&#x27;model == &quot;P200&quot;&#x27;, limit=2)</code> to fetch the top 2 matching chunks.</li>
+<li><strong>Grounded generation:</strong> Passes those 2 chunks as <code>context</code> to <code>SmolLM2-360M-Instruct-GGUF</code> (<code>temperature=0.2</code>) with the system instruction <em>&quot;Answer using only the provided manual context.&quot;</em></li>
+</ol>
+<h3>Running <code>project-1</code></h3>
+<pre><code class="language-bash"># 1. Pull the embedding and chat models into Docker Model Runner
+docker model pull huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf
+docker model pull huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF
+
+# 2. Start Milvus, etcd, MinIO, and Attu
+cd project-1
+docker compose up -d
+
+# 3. Install Python dependencies and run the RAG Q&amp;A CLI
+pip install -r requirements.txt
+python3 rag_qa.py
+</code></pre>
+<h3>Sample Output</h3>
+<pre><code class="language-text">Indexed 3 chunks (dim=384) into Milvus collection &#x27;printer_manual&#x27;.
+
+Attu UI available at: http://localhost:8000
+Ask a question (or type &#x27;quit&#x27;):
+
+&gt; tell me about printer
+
+The printer manual states that the printer has two amber blinks on the status LED, indicating paper feed roller wear. It also recommends replacing the pickup roller with part #RJ-200 if the rubber surface is smooth.
+</code></pre>
+<h2 id="10-agentic-private-data-search-object-object"><a href="#10-agentic-private-data-search-object-object">10 — Agentic Private Data Search (<code>zilliztech/deep-searcher</code>)</a></h2>
+<p>Single-shot RAG works well for one-fact questions, but broad or multi-part private questions (<em>&quot;What do two amber blinks mean, is the part under warranty, and how do I reset Wi-Fi?&quot;</em>) often miss chunks in a single vector lookup.</p>
+<p>Frameworks like <a href="https://github.com/zilliztech/deep-searcher/tree/master">zilliztech/deep-searcher</a> turn Milvus into a local <strong>Deep Research</strong> engine over private data using a four-stage agentic loop:</p>
+<ol>
+<li><strong>Sub-query decomposition:</strong> Breaks a complex question into focused mini-queries.</li>
+<li><strong>Targeted Milvus retrieval:</strong> Searches Milvus independently per sub-query and deduplicates retrieved chunks.</li>
+<li><strong>Agentic reflection:</strong> Prompts the LLM to inspect the retrieved chunks against the original question and generate follow-up queries if information gaps remain.</li>
+<li><strong>Grounded synthesis:</strong> Compiles the final cited answer strictly from the gathered private chunks—keeping 100% of your data local.</li>
+</ol>
+<p>See <code>project-1/deep_search.py</code> to run this loop directly against your local Milvus and Docker Model Runner stack (indexed with all 9 chunks from <code>project-1/data/printer_manual.md</code> and <code>project-1/data/internal_policy.md</code>):</p>
+<pre><code class="language-bash">cd project-1
+python3 deep_search.py
+</code></pre>
+<h3>Sample Deep-Search Output</h3>
+<pre><code class="language-text">Question: My P200 blinks amber twice—what is wrong, is the part under warranty, and how do I reset Wi-Fi?
+
+[1] Sub-queries: [&#x27;My P200 blinks amber twice—what is wrong&#x27;, &#x27;is the part under warranty&#x27;, &#x27;how do I reset Wi-Fi&#x27;]
+[2.1] Retrieved 3 new chunk(s) (total=3)
+[3] Reflection: no gaps remaining.
+
+=== Final Answer ===
+Question: My P200 blinks amber twice—what is wrong, is the part under warranty, and how do I reset Wi-Fi?
+
+Private Context:
+[3 | score=0.751] LaserJet P100 Legacy Note
+On the older LaserJet P100 model, two amber blinks indicate a rear door paper jam rather than roller wear. Always confirm whether the customer owns a P100 or P200 before shipping #RJ-200.
+
+[5 | score=0.652] Replacement Parts &amp; Warranty
+Part #RJ-200 (Feed Roller Assembly) is covered for 12 months under the standard hardware warranty. Customers with an active warranty can request a free replacement shipment. Out-of-warranty rollers cost ₹1,450.
+
+[6 | score=0.775] Wireless &amp; Network Reset
+To reset Wi-Fi settings on the LaserJet P200, hold the WPS button for 5 seconds until the blue LED flashes, then reconnect to a 2.4 GHz network. Enterprise 5 GHz WPA3 networks require firmware v3.4 or higher.
+</code></pre>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>Scoring Q = [1, 0] against A = [2, 0] and B = [1, 1]</h2><div class="equation">cos(Q, v) = (Q · v) / (||Q|| × ||v||)</div><ul>
+<li><strong>Euclidean distance:</strong> <code>‖Q − A‖ = √((1−2)² + (0−0)²) = 1.000</code>, <code>‖Q − B‖ = √((1−1)² + (0−1)²) = 1.000</code> (<strong>Tie</strong>).</li>
+<li><strong>Dot product:</strong> <code>Q · A = 2</code>, <code>Q · B = 1</code> (<strong>A wins</strong>).</li>
+<li><strong>Cosine similarity:</strong> <code>cos(Q, A) = 2 / (1 × 2) = 1.000</code>, <code>cos(Q, B) = 1 / (1 × √2) ≈ 0.707</code> (<strong>A wins</strong>).</li>
+</ul></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>Why do production RAG pipelines pair dense vector search with BM25 keyword search?</h2><details><summary>Reveal the explanation</summary><p>Dense embeddings capture semantic paraphrases (such as <em>&quot;orange light&quot;</em> matching <em>&quot;amber LED&quot;</em>), whereas BM25 guarantees exact matches on rare identifiers like part numbers (<code>RJ-200</code>), error codes, and proper nouns. Combining both via Reciprocal Rank Fusion (RRF) covers both failure modes.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Bi-encoder.</strong> An embedding model that encodes queries and documents independently into vectors so documents can be pre-indexed.</li>
+<li><strong>Cross-encoder (reranker).</strong> A model that encodes <code>(query, document)</code> together with full attention to produce a high-precision relevance score for top candidates.</li>
+<li><strong>Reciprocal Rank Fusion (RRF).</strong> A parameter-light formula combining rankings from multiple retrievers (such as BM25 and dense vectors) without needing score calibration.</li>
+</ul>
+<p class="source"><span class="eyebrow">Primary reading &amp; bootcamp</span><a href="https://towhee.io">Towhee Embedding Pipelines ↗</a> · <a href="https://github.com/zilliztech/deep-searcher/tree/master">Deep-Searcher (Private Data) ↗</a> · <a href="https://milvus.io/bootcamp">Milvus Bootcamp Projects ↗</a> · <a href="https://arxiv.org/abs/2004.04906">Dense Passage Retrieval · Karpukhin et al. ↗</a> · <a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation · Lewis et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/04-embeddings-and-retrieval.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a> · <a href="../downloads/workshop/vector-database.ipynb" download>Vector Database Lab (.ipynb)</a></p>
+    <div class="next"><span class="eyebrow">Read next</span><a href="llm-foundation.html">LLM foundation →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="tokenizer.html">Previous: Tokenization in depth</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

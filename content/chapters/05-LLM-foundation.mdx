@@ -1,0 +1,88 @@
+import { WorkedExample, SelfCheck, Experiment } from '../components.mjs'
+
+export const meta = {
+  "slug": "llm-foundation",
+  "title": "LLM foundation",
+  "question": "How does a Transformer turn a prompt into a probability distribution over the next token?",
+  "track": "Tokens → Transformer → next token",
+  "diagram": "Token embeddings pass through causal self-attention, MLP layers, and an LM head to score every vocabulary token.",
+  "example": "Budgeting KV cache memory for one sequence"
+}
+
+At its core, a Large Language Model (LLM) is an **autoregressive next-token predictor**. Given a sequence of tokens `x₁, x₂, …, xₜ`, it computes a probability distribution over the entire vocabulary for what `xₜ₊₁` should be—and repeats that loop one token at a time.
+
+## 01 — Next-token prediction & the autoregressive loop
+
+An LLM does not plan a whole paragraph in one shot. Each forward pass produces **one** probability distribution for the next token. The runtime samples (or greedily picks) a token, appends it to the sequence, and runs the next step until it emits a stop token (`<|endoftext|>`) or hits the token limit.
+
+## 02 — Inside a Transformer: Causal Self-Attention
+
+In a Transformer, every token embedding produces three learned projections: **Query (`Q`)**, **Key (`K`)**, and **Value (`V`)**:
+- **Compatibility (`Q · Kᵀ / √d`):** Measures how relevant earlier token `j` is to current token `i`.
+- **Causal mask:** Sets future positions (`j > i`) to `-∞` before softmax so a token can only attend to itself and the past.
+- **Weighted mix (`softmax(...) · V`):** Pulls contextual meaning into the current token's representation (letting `"bank"` absorb `"river"` or `"loan"`).
+
+Click any token below in **D3.js** to inspect its causal attention weights over preceding tokens.
+
+<div data-ai-widget="ch5-attn-d3"></div>
+
+## 03 — Orbit a 3D Transformer Architecture
+
+Each Transformer block combines **Multi-Head Self-Attention** (mixing information *across* tokens) with a **Feed-Forward MLP** (transforming information *within* each token), connected by a **residual stream** and **LayerNorm / RMSNorm**.
+
+Drag the **3D Transformer** below to orbit, scroll to zoom, and click **Pulse forward pass** to trace tensors from embeddings up to next-token logits.
+
+<div data-ai-widget="ch5-transformer3d"></div>
+
+## 04 — From logits to words: Softmax, Temperature & Top-K
+
+The final linear layer (**LM Head**) outputs raw, unnormalized scores called **logits** (one per vocabulary entry). **Softmax** turns logits into probabilities summing to `1.0`.
+
+Adjust **Temperature** and **Top-K** below in **D3.js** to see how decoding parameters reshape the next-token distribution:
+- **Low temperature (`0.1`–`0.3`):** Sharpens the peak—ideal for code, extraction, and factual RAG.
+- **High temperature (`1.0`+):** Flattens the distribution—more diverse and creative, but higher hallucination risk.
+- **Top-K / Top-P (nucleus):** Truncates the long tail so unlikely garbage tokens are never sampled.
+
+<div data-ai-widget="ch5-sampling-d3"></div>
+
+## 05 — Pre-training, Post-training & Scaling Laws
+
+| Stage | Objective | Data | Result |
+| --- | --- | --- | --- |
+| **Pre-training** | Next-token cross-entropy loss | Trillions of raw web, book, and code tokens | **Base model** (knowledgeable, completes text, doesn't follow chat instructions) |
+| **SFT (Supervised Fine-Tuning)** | Next-token loss on curated dialogues | Thousands–millions of `(prompt, ideal_response)` pairs | **Instruct model** (follows directions and formats) |
+| **Alignment (RLHF / DPO)** | Maximize human preference margin | `(prompt, chosen, rejected)` preference pairs | **Aligned assistant** (helpful, concise, refuses unsafe requests) |
+
+Under **Chinchilla scaling laws**, compute-optimal pre-training balances model size (`N` parameters) and training tokens (`D ≈ 20 × N`). Smaller models trained on *more* tokens (like `Llama 3 8B` on 15T tokens) are cheaper to serve at inference time.
+
+## 06 — Prefill, Decode & the KV Cache
+
+Serving an LLM splits into two phases with very different hardware bottlenecks:
+- **Prefill:** Processes all prompt tokens in parallel (compute-bound) and populates the **Key/Value (KV) cache** at every layer.
+- **Decode:** Generates one output token per step (memory-bandwidth-bound), appending new `K`/`V` vectors while reusing cached prefix tensors.
+
+<WorkedExample title={"Budget one sequence"} formula={"KV bytes = 2 × layers × tokens × KV heads × head width × bytes/element"}>
+
+With 32 layers, 8 KV heads, head width 128, two-byte elements (`fp16`), and 4,096 tokens, the cache takes `536,870,912` bytes, or **512 MiB**. Eight equally long concurrent sequences require **4 GiB** of KV cache before model weights or activations.
+
+</WorkedExample>
+
+<Experiment kind="inference" title={"Budget a single sequence"} label={"Cached tokens"} min={1024} max={32768} step={1024} initial={4096}>
+
+Hold 32 layers, 8 KV heads, head width 128, and two-byte elements fixed. Each new token adds 128 KiB.
+
+</Experiment>
+
+<SelfCheck question={"What happens if context length doubles while the number of KV heads halves?"}>
+
+The logical KV cache size stays constant when every other factor is fixed, though attention compute and model quality can still change.
+
+</SelfCheck>
+
+## Glossary
+
+- **Autoregressive generation.** Predicting one token at a time and feeding each generated token back as input for the next step.
+- **Logits.** Raw, unnormalized scores output by the final linear layer before softmax converts them into probabilities.
+- **Grouped-Query Attention (GQA).** Sharing each Key/Value head across multiple Query heads to shrink KV cache memory without hurting quality.
+
+<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need · Vaswani et al. ↗</a> · <a href="https://arxiv.org/abs/2309.06180">PagedAttention · Kwon et al. ↗</a></p>

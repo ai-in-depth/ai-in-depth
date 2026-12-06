@@ -1,0 +1,236 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "embeddings-and-retrieval",
+  "title": "Embeddings and retrieval",
+  "question": "How do dense vectors turn meaning into geometry—and how does retrieval find the right context?",
+  "track": "Text → vectors → retrieved context",
+  "diagram": "Documents are chunked, embedded into vectors, indexed, and ranked by similarity against a query vector.",
+  "example": "Cosine similarity vs. dot product on normalized vectors"
+}
+
+A vector embedding represents a piece of content as a list of numbers. Search compares a query's vector with document vectors to choose candidates. Here you'll score the same points three ways and see how the comparison rule changes their ranking.
+
+In the previous lesson, we chose two features ourselves. A learned embedding has many more coordinates, usually without names we can interpret. **Semantic space** is our name for the resulting geometry when those representations capture useful relationships in meaning.
+
+That geometry depends on training. It is not a universal map of what every sentence means.
+
+## 01 — From discrete tokens to continuous geometry
+
+An embedding model (a bi-encoder transformer) reads a sequence of tokens and pools their hidden states—typically via **mean pooling** over non-padding tokens or taking a special `[CLS]` / end-of-sequence token—into a single fixed-length vector in `ℝᵈ` (commonly 384 to 3,072 dimensions).
+
+During training with **contrastive learning (InfoNCE)**, the model is shown `(query, positive_passage, hard_negatives...)` batches and trained to pull matching pairs together in vector space while pushing unrelated passages apart.
+
+## 02 — Three rulers for the same points
+
+Consider a query vector `Q = [1, 0]`, and two document vectors: `A = [2, 0]` and `B = [1, 1]`. These numbers are invented so that you can follow the arithmetic:
+
+- **Euclidean distance** measures straight-line separation. `Q` is `1` unit from `A` and `1` unit from `B`. It declares a **tie**.
+- **Dot product** multiplies matching coordinates and adds the results. `Q · A` is `1 × 2 + 0 × 0 = 2`. `Q · B` is `1 × 1 + 0 × 1 = 1`. If we rank by larger dot products, **A wins**.
+- **Cosine similarity** divides the dot product by the lengths of the two vectors (`‖u‖ · ‖v‖`), comparing their directions while removing their lengths. `Q` and `A` point the same way, so their cosine similarity is `1`. `B` points diagonally, giving a cosine similarity of `1 / √2 ≈ 0.707`.
+
+Switch between the three rulers below in **D3.js**—or adjust `A` and `B`—to see how the comparison rule changes the ranking.
+
+<div data-ai-widget="ch4-sim-d3"></div>
+
+Notice a key property: when vectors are **L2-normalized** (`‖u‖ = ‖v‖ = 1`), cosine similarity and dot product are **identical**:
+
+<div className="equation">cos(θ) = (u · v) / (‖u‖ · ‖v‖) = u · v</div>
+
+## 03 — Orbit a 3D semantic retrieval space
+
+In a vector database, your query is embedded into the same space as every document chunk, and the system returns the **Top-K nearest neighbors**.
+
+Drag the **3D retrieval space** below to orbit, scroll to zoom, and switch queries to watch the glowing similarity beams connect to the closest manual chunks.
+
+<div data-ai-widget="ch4-embed3d"></div>
+
+## 04 — Chunking, indexing & ANN search
+
+Before embedding a 200-page manual, you split it into **chunks** (often 256–512 tokens with 10–20% overlap):
+- **Too small (e.g., 1 sentence):** Loses surrounding context like which printer model the step applies to.
+- **Too large (e.g., 10 pages):** Dilutes the pooled vector across unrelated topics and wastes LLM context budget.
+
+At scale (millions of chunks), exact brute-force search (`O(N · d)`) is too slow. Vector indexes use **Approximate Nearest Neighbor (ANN)** algorithms:
+- **HNSW (Hierarchical Navigable Small World):** A multi-layer proximity graph that jumps across coarse highways at top layers and refines locally at the bottom layer.
+- **IVF + PQ (Inverted File + Product Quantization):** Clusters vectors into Voronoi cells and compresses sub-vectors to fit large indexes in RAM.
+
+## 05 — Hybrid retrieval & cross-encoder reranking
+
+Dense embeddings excel at **paraphrases and concepts**, but they often blur exact identifiers like part numbers (`RJ-200`), error codes (`ERR_409`), or SKUs. Production RAG systems combine **BM25 lexical search** with **dense vector search** using **Reciprocal Rank Fusion (RRF)**:
+
+<div className="equation">RRF(d) = Σ 1 / (k + rank_r(d))   for r ∈ &#123;BM25, Dense&#125;</div>
+
+Adjust the **Lexical vs. Semantic** blend below in **D3.js** to see how hybrid search surfaces the exact part-number chunk that pure semantic search might rank lower.
+
+<div data-ai-widget="ch4-hybrid-d3"></div>
+
+After fusing the top 20–50 candidates, a slower but more accurate **cross-encoder reranker** reads `(query, chunk)` jointly through full self-attention and selects the final Top-K passages for the prompt.
+
+## 06 — Evaluating retrieval separately from generation
+
+If your RAG system gives a wrong answer, you need to know whether the **retriever** failed to fetch the page or the **LLM** failed to read it. Measure retrieval directly:
+
+| Metric | What it measures | When to use it |
+| --- | --- | --- |
+| **Recall@K** | Fraction of relevant chunks found in the Top-K | Ensuring the right manual page actually enters the prompt |
+| **MRR (Mean Reciprocal Rank)** | `1 / rank` of the *first* relevant chunk | Single-answer QA where one fact is enough |
+| **NDCG@K** | Graded relevance weighted by `log₂(rank + 1)` | Multi-document synthesis where order matters |
+
+## 07 — Vector databases in practice
+
+In production, you rarely store embeddings in a raw NumPy array. A **vector database** (such as Qdrant, Milvus, Pinecone, Weaviate, or PostgreSQL with `pgvector`) pairs an **ANN index** with **metadata storage** and **quantization**:
+
+| Component | What it stores or does | Why it matters |
+| --- | --- | --- |
+| **Record payload** | `(id, vector, text, metadata)` | Keeps source text and attributes (`model`, `tenant_id`, `updated_at`) together |
+| **Metadata filtering** | Pre-filtering or post-filtering on structured fields | Prevents a `P100` manual page from leaking into a `P200` support query |
+| **Scalar / binary quantization** | Compresses `float32` vectors to `int8` (4×) or 1-bit (32×) | Fits millions of vectors in RAM while keeping Top-K recall high |
+
+If your dataset is under a few hundred thousand chunks and already lives in PostgreSQL, `pgvector` keeps operations simple. Dedicated vector databases shine when you need distributed sharding, streaming upserts, or sub-20 ms filtered ANN search at tens of millions of vectors.
+
+To automate turning raw files (text, images, audio, or video) into Milvus vectors, pipeline frameworks such as [Towhee](https://towhee.io) (`towhee.io`) express embedding + indexing as a declarative chain:
+
+```python
+from towhee import pipe, ops
+
+p = (
+    pipe.input("text")
+    .map("text", "vec", ops.text_embedding.dpr(model_name="facebook/dpr-ctx_encoder-single-nq-base"))
+    .map(("text", "vec"), "res", ops.ann_insert.milvus_client(host="127.0.0.1", port="19530", collection_name="printer_manual"))
+    .output("res")
+)
+```
+
+## 08 — Python lab with Milvus (`vector-database.ipynb`)
+
+Browse the complete Python implementation from [vector-database.ipynb](../downloads/workshop/vector-database.ipynb) below—building `MiniVectorDB` with metadata filtering, hybrid BM25 + dense RRF, `int8` scalar quantization, **Milvus Lite** (`pymilvus` `MilvusClient`), and three [Milvus Bootcamp](https://milvus.io/bootcamp) mini-projects (RAG QA, Hybrid `RRFRanker`, and Reverse Image Search)—or download the notebook to run it locally.
+
+<div data-notebook="../downloads/workshop/vector-database.ipynb"></div>
+
+## 09 — Project 1: Local RAG with Milvus, Attu & Docker Model Runner
+
+For a full containerized setup, see `project-1/` in this repository. It wires together a local vector database, web UI, and GPU-accelerated inference engine:
+
+| Component | Endpoint / Model | Why we need it |
+| --- | --- | --- |
+| **Milvus Standalone** | `localhost:19530` | Indexes vectors (HNSW/IVF) and runs fast cosine search with metadata filtering (`model == "P200"`). |
+| **`etcd` & `MinIO`** | `2379` / `9000` | `etcd` tracks Milvus collection/segment metadata; `MinIO` persists vector data and index files via S3. |
+| **Attu** | `http://localhost:8000` | Visual web UI (`MILVUS_URL=milvus:19530`) to inspect collections, vectors, and metadata. |
+| **Docker Model Runner (Embed)** | `bge-small-en-v1.5-gguf` | Converts text into 384D vectors so `"tell me about printer"` matches `"Indicator Lights"`. |
+| **Docker Model Runner (Chat)** | `SmolLM2-360M-Instruct-GGUF` | Reads retrieved chunks and writes a grounded natural-language answer. |
+
+### What `docker-compose.yml` does
+
+A single container runs one process, while Milvus requires multiple coordinated services. `project-1/docker-compose.yml` defines and wires them together on a private network:
+
+- **`services:`** — Launches `etcd`, `minio`, `milvus`, and `attu` on a shared Docker network so containers reach each other by service name (`etcd:2379`, `minio:9000`, `milvus:19530`).
+- **`ports: "HOST:CONTAINER"`** — Maps container ports to your Mac (`19530:19530` for `rag_qa.py`, `8000:3000` for Attu at `http://localhost:8000`).
+- **`volumes:`** — Named persistent volumes (`etcd_data`, `minio_data`, `milvus_data`) so indexed vectors survive container restarts.
+- **`user: "0:0"` (on `minio`)** — Runs MinIO as `root` inside the container so it can write to the `minio_data` volume without permission errors.
+- **`depends_on:` & `healthcheck:`** — Orders startup (`milvus` waits for `etcd` and `minio`; `attu` waits for `milvus`) and probes readiness (`curl` / `etcdctl`).
+- **`security_opt: ["seccomp:unconfined"]` (on `milvus`)** — Relaxes the default Linux syscall filter so Milvus's C++ vector-index engine runs without blocked syscalls.
+
+### What Docker Model Runner does
+
+**Docker Model Runner (DMR)** is Docker Desktop's built-in local inference engine. Instead of running LLMs inside a Linux VM container without host GPU acceleration, DMR runs `llama.cpp` directly on your host with Metal/GPU acceleration and exposes an **OpenAI-compatible HTTP API** at `http://localhost:12434/engines/llama.cpp/v1`. Both `bge-small-en-v1.5-gguf` and `SmolLM2-360M-Instruct-GGUF` are quantized **GGUF** files—compact single-file models built for fast local inference—so `rag_qa.py` can use the standard `openai` Python SDK unchanged.
+
+### How `rag_qa.py` runs RAG & embeddings
+
+1. **Chunking (`load_chunks`):** Reads all Markdown files in `project-1/data/` (`printer_manual.md` and `internal_policy.md`), splits on `\n## ` into 9 chunks, and attaches `model` and `source` metadata.
+2. **Embedding (`embed_texts`):** Calls `llm_client.embeddings.create(...)` on `bge-small-en-v1.5-gguf` to turn each chunk into a 384-dimensional vector.
+3. **Indexing (`index_manual`):** Creates the `printer_manual` collection in Milvus (`dimension=384`, `metric_type="COSINE"`) and inserts `{id, text, model, source, vector}` rows.
+4. **Filtered retrieval (`answer_question`):** Embeds your question into a 384D query vector `q_vec` and runs `milvus.search(..., filter='model == "P200"', limit=2)` to fetch the top 2 matching chunks.
+5. **Grounded generation:** Passes those 2 chunks as `context` to `SmolLM2-360M-Instruct-GGUF` (`temperature=0.2`) with the system instruction *"Answer using only the provided manual context."*
+
+### Running `project-1`
+
+```bash
+# 1. Pull the embedding and chat models into Docker Model Runner
+docker model pull huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf
+docker model pull huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF
+
+# 2. Start Milvus, etcd, MinIO, and Attu
+cd project-1
+docker compose up -d
+
+# 3. Install Python dependencies and run the RAG Q&A CLI
+pip install -r requirements.txt
+python3 rag_qa.py
+```
+
+### Sample Output
+
+```text
+Indexed 3 chunks (dim=384) into Milvus collection 'printer_manual'.
+
+Attu UI available at: http://localhost:8000
+Ask a question (or type 'quit'):
+
+> tell me about printer
+
+The printer manual states that the printer has two amber blinks on the status LED, indicating paper feed roller wear. It also recommends replacing the pickup roller with part #RJ-200 if the rubber surface is smooth.
+```
+
+## 10 — Agentic Private Data Search (`zilliztech/deep-searcher`)
+
+Single-shot RAG works well for one-fact questions, but broad or multi-part private questions (*"What do two amber blinks mean, is the part under warranty, and how do I reset Wi-Fi?"*) often miss chunks in a single vector lookup.
+
+Frameworks like [zilliztech/deep-searcher](https://github.com/zilliztech/deep-searcher/tree/master) turn Milvus into a local **Deep Research** engine over private data using a four-stage agentic loop:
+
+1. **Sub-query decomposition:** Breaks a complex question into focused mini-queries.
+2. **Targeted Milvus retrieval:** Searches Milvus independently per sub-query and deduplicates retrieved chunks.
+3. **Agentic reflection:** Prompts the LLM to inspect the retrieved chunks against the original question and generate follow-up queries if information gaps remain.
+4. **Grounded synthesis:** Compiles the final cited answer strictly from the gathered private chunks—keeping 100% of your data local.
+
+See `project-1/deep_search.py` to run this loop directly against your local Milvus and Docker Model Runner stack (indexed with all 9 chunks from `project-1/data/printer_manual.md` and `project-1/data/internal_policy.md`):
+
+```bash
+cd project-1
+python3 deep_search.py
+```
+
+### Sample Deep-Search Output
+
+```text
+Question: My P200 blinks amber twice—what is wrong, is the part under warranty, and how do I reset Wi-Fi?
+
+[1] Sub-queries: ['My P200 blinks amber twice—what is wrong', 'is the part under warranty', 'how do I reset Wi-Fi']
+[2.1] Retrieved 3 new chunk(s) (total=3)
+[3] Reflection: no gaps remaining.
+
+=== Final Answer ===
+Question: My P200 blinks amber twice—what is wrong, is the part under warranty, and how do I reset Wi-Fi?
+
+Private Context:
+[3 | score=0.751] LaserJet P100 Legacy Note
+On the older LaserJet P100 model, two amber blinks indicate a rear door paper jam rather than roller wear. Always confirm whether the customer owns a P100 or P200 before shipping #RJ-200.
+
+[5 | score=0.652] Replacement Parts & Warranty
+Part #RJ-200 (Feed Roller Assembly) is covered for 12 months under the standard hardware warranty. Customers with an active warranty can request a free replacement shipment. Out-of-warranty rollers cost ₹1,450.
+
+[6 | score=0.775] Wireless & Network Reset
+To reset Wi-Fi settings on the LaserJet P200, hold the WPS button for 5 seconds until the blue LED flashes, then reconnect to a 2.4 GHz network. Enterprise 5 GHz WPA3 networks require firmware v3.4 or higher.
+```
+
+<WorkedExample title={"Scoring Q = [1, 0] against A = [2, 0] and B = [1, 1]"} formula={"cos(Q, v) = (Q · v) / (||Q|| × ||v||)"}>
+
+- **Euclidean distance:** `‖Q − A‖ = √((1−2)² + (0−0)²) = 1.000`, `‖Q − B‖ = √((1−1)² + (0−1)²) = 1.000` (**Tie**).
+- **Dot product:** `Q · A = 2`, `Q · B = 1` (**A wins**).
+- **Cosine similarity:** `cos(Q, A) = 2 / (1 × 2) = 1.000`, `cos(Q, B) = 1 / (1 × √2) ≈ 0.707` (**A wins**).
+
+</WorkedExample>
+
+<SelfCheck question={"Why do production RAG pipelines pair dense vector search with BM25 keyword search?"}>
+
+Dense embeddings capture semantic paraphrases (such as *"orange light"* matching *"amber LED"*), whereas BM25 guarantees exact matches on rare identifiers like part numbers (`RJ-200`), error codes, and proper nouns. Combining both via Reciprocal Rank Fusion (RRF) covers both failure modes.
+
+</SelfCheck>
+
+## Glossary
+
+- **Bi-encoder.** An embedding model that encodes queries and documents independently into vectors so documents can be pre-indexed.
+- **Cross-encoder (reranker).** A model that encodes `(query, document)` together with full attention to produce a high-precision relevance score for top candidates.
+- **Reciprocal Rank Fusion (RRF).** A parameter-light formula combining rankings from multiple retrievers (such as BM25 and dense vectors) without needing score calibration.
+
+<p className="source"><span className="eyebrow">Primary reading &amp; bootcamp</span><a href="https://towhee.io">Towhee Embedding Pipelines ↗</a> · <a href="https://github.com/zilliztech/deep-searcher/tree/master">Deep-Searcher (Private Data) ↗</a> · <a href="https://milvus.io/bootcamp">Milvus Bootcamp Projects ↗</a> · <a href="https://arxiv.org/abs/2004.04906">Dense Passage Retrieval · Karpukhin et al. ↗</a> · <a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation · Lewis et al. ↗</a></p>

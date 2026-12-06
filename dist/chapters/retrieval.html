@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Where did an unsupported answer enter the pipeline?">
+  <meta name="theme-color" content="#fafafa">
+  <title>Retrieval &amp; grounded answers · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="diffusion.html" aria-label="Previous chapter">‹</a>
+    <a class="turn" href="interpretability.html" aria-label="Next chapter">›</a>
+    <a href="index.html#part-1">Foundations</a> / <span>Retrieval &amp; grounded answers</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#find-a-passage-that-can-answer">Find a passage that can answer</a><a href="#measure-the-handoff">Measure the handoff</a><a href="#run-an-oracle-experiment">Run an oracle experiment</a>
+    <a href="#worked-example">Worked example</a>
+    
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">333 words <span>·</span> AI in Depth <span>·</span> Chapter 07</p>
+    <h1>Retrieval &amp; grounded answers</h1>
+    <p class="dek">Where did an unsupported answer enter the pipeline?</p>
+    <figure class="chapter-plate"><img src="../plates/retrieval.svg" alt="Retrieving one of two necessary passages gives 50% recall." width="700" height="166"><figcaption>Fig. 07 · Trace a missing exception</figcaption></figure>
+    <p>A retrieval-augmented system selects external passages and conditions generation on them. Every stage can succeed locally while the final answer still fails.</p>
+<h2 id="find-a-passage-that-can-answer"><a href="#find-a-passage-that-can-answer">Find a passage that can answer</a></h2>
+<p>Chunk documents so an answer and its qualifying conditions remain together. A search for a return window might find “30 days” while missing the exception for opened items in the next paragraph. Lexical search preserves rare identifiers. Dense retrieval can recover paraphrases. A reranker can compare promising candidates more carefully before the context is assembled.</p>
+<h2 id="measure-the-handoff"><a href="#measure-the-handoff">Measure the handoff</a></h2>
+<p>Log the retrieved passage identifiers, their ranks, the text actually included in the prompt, and the support for each material answer claim. Retrieval recall measures whether relevant evidence was found. Citation correctness asks whether the cited span supports the claim, including its conditions. A generator can accurately quote a passage that describes the wrong product.</p>
+<h2 id="run-an-oracle-experiment"><a href="#run-an-oracle-experiment">Run an oracle experiment</a></h2>
+<p>Replace retrieved passages with human-selected evidence while holding the prompt and generator fixed. A large gain points toward the retrieval or packing stage. Then test deliberately unanswerable questions. A robust system should identify missing evidence even when every retrieved passage appears topically related.</p>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>Trace a missing exception</h2><div class="equation">evidence recall@k = relevant passages in top k / all relevant passages</div><p>Two passages are required for a complete answer. The top five contain the general rule but omit the exception. Recall@5 is 1/2; a hit-at-five metric is 1 because it counts any relevant passage. If the model reports the general rule without qualification, the latter metric conceals the missing evidence.</p></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>If the oracle evidence fixes the answer, does that prove the embedding model is at fault?</h2><details><summary>Reveal the explanation</summary><p>No. Chunk boundaries, retrieval ranking, reranking, permissions and prompt truncation can all remove the necessary evidence. Inspect the handoff between stages.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Reranker.</strong> A model or scoring function that reorders an initial set of retrieved candidates.</li>
+<li><strong>Recall.</strong> The fraction of all relevant items present in the retrieved set.</li>
+</ul>
+<p class="source"><span class="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation · Lewis et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/07-retrieval.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a></p>
+    <div class="next"><span class="eyebrow">Read next</span><a href="interpretability.html">Testing a model circuit →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="diffusion.html">Previous: Learning to remove noise</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

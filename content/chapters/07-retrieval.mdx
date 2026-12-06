@@ -1,0 +1,43 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "retrieval",
+  "title": "Retrieval & grounded answers",
+  "question": "Where did an unsupported answer enter the pipeline?",
+  "track": "Systems → retrieval",
+  "diagram": "Retrieving one of two necessary passages gives 50% recall.",
+  "example": "Trace a missing exception"
+}
+
+A retrieval-augmented system selects external passages and conditions generation on them. Every stage can succeed locally while the final answer still fails.
+
+## Find a passage that can answer
+
+Chunk documents so an answer and its qualifying conditions remain together. A search for a return window might find “30 days” while missing the exception for opened items in the next paragraph. Lexical search preserves rare identifiers. Dense retrieval can recover paraphrases. A reranker can compare promising candidates more carefully before the context is assembled.
+
+## Measure the handoff
+
+Log the retrieved passage identifiers, their ranks, the text actually included in the prompt, and the support for each material answer claim. Retrieval recall measures whether relevant evidence was found. Citation correctness asks whether the cited span supports the claim, including its conditions. A generator can accurately quote a passage that describes the wrong product.
+
+## Run an oracle experiment
+
+Replace retrieved passages with human-selected evidence while holding the prompt and generator fixed. A large gain points toward the retrieval or packing stage. Then test deliberately unanswerable questions. A robust system should identify missing evidence even when every retrieved passage appears topically related.
+
+<WorkedExample title={"Trace a missing exception"} formula={"evidence recall@k = relevant passages in top k / all relevant passages"}>
+
+Two passages are required for a complete answer. The top five contain the general rule but omit the exception. Recall@5 is 1/2; a hit-at-five metric is 1 because it counts any relevant passage. If the model reports the general rule without qualification, the latter metric conceals the missing evidence.
+
+</WorkedExample>
+
+<SelfCheck question={"If the oracle evidence fixes the answer, does that prove the embedding model is at fault?"}>
+
+No. Chunk boundaries, retrieval ranking, reranking, permissions and prompt truncation can all remove the necessary evidence. Inspect the handoff between stages.
+
+</SelfCheck>
+
+## Glossary
+
+- **Reranker.** A model or scoring function that reorders an initial set of retrieved candidates.
+- **Recall.** The fraction of all relevant items present in the retrieved set.
+
+<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation · Lewis et al. ↗</a></p>

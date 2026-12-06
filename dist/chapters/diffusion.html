@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="How can predicting noise produce a new image?">
+  <meta name="theme-color" content="#fafafa">
+  <title>Learning to remove noise · AI in Depth</title>
+  <link rel="icon" href="../mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../d3.min.js"></script>
+  <script defer src="../labs.js"></script>
+  <script defer src="../reader.js"></script>
+  <link rel="stylesheet" href="../reader.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  
+  <header class="wrap toolbar">
+    <a href="../index.html">AI in Depth</a>
+    <nav aria-label="Main navigation"><a href="index.html">Contents</a> / <a href="../index.html#experiments">Experiments</a></nav>
+  </header>
+  
+  
+
+<div class="wrap reader-tools">
+  <nav class="breadcrumb" aria-label="Chapter navigation">
+    <a class="turn" href="llm-foundation.html" aria-label="Previous chapter">‹</a>
+    <a class="turn" href="retrieval.html" aria-label="Next chapter">›</a>
+    <a href="index.html#part-1">Foundations</a> / <span>Learning to remove noise</span>
+  </nav>
+  <details class="sections-menu"><summary>Sections</summary><nav aria-label="On this page">
+    <a href="#construct-a-noisy-observation">Construct a noisy observation</a><a href="#train-on-a-known-target">Train on a known target</a><a href="#why-a-sampler-takes-steps">Why a sampler takes steps</a>
+    <a href="#worked-example">Worked example</a>
+    <a href="#lab">Interactive experiment</a>
+    <a href="#self-check">Check your understanding</a><a href="#glossary">Glossary</a>
+  </nav></details>
+</div>
+<main class="wrap reader" id="main">
+  <aside class="reading-gauge" hidden aria-label="Reading progress"><output>0%</output><span><b></b></span></aside>
+  <article class="reading">
+    <p class="eyebrow">364 words <span>·</span> AI in Depth <span>·</span> Chapter 06</p>
+    <h1>Learning to remove noise</h1>
+    <p class="dek">How can predicting noise produce a new image?</p>
+    <figure class="chapter-plate"><img src="../plates/diffusion.svg" alt="A signal term of 0.64 and a noise term of −0.36 add to 0.28." width="700" height="166"><figcaption>Fig. 06 · One forward-noise coordinate</figcaption></figure>
+    <p>A diffusion model learns a family of denoising tasks indexed by noise level. Training can sample one level directly, while generation follows a sequence of updates.</p>
+<h2 id="construct-a-noisy-observation"><a href="#construct-a-noisy-observation">Construct a noisy observation</a></h2>
+<p>Combine a clean example with independent Gaussian noise. Scale the clean signal by the square root of the cumulative signal coefficient and the noise by the square root of its complement. For standardized independent inputs these squared coefficients keep the variance controlled. The timestep tells the network how much signal to expect.</p>
+<h2 id="train-on-a-known-target"><a href="#train-on-a-known-target">Train on a known target</a></h2>
+<p>For noise prediction, sample a clean example, a timestep and a noise vector. Add the noise using the forward equation, then compare the network’s predicted noise with the noise you actually sampled. The target is available during training. At generation time the original clean example is unknown and the model relies on statistical regularities learned from its training distribution.</p>
+<h2 id="why-a-sampler-takes-steps"><a href="#why-a-sampler-takes-steps">Why a sampler takes steps</a></h2>
+<p>The same noisy observation can be consistent with many clean images. Reverse updates move the sample through progressively less noisy distributions. A sampler’s step count, noise schedule and solver interact. Compare outputs at a fixed seed across several prompts before attributing a visible difference to one setting.</p>
+<section class="example" id="worked-example"><p class="eyebrow">Worked example</p><h2>One forward-noise coordinate</h2><div class="equation">xₜ = √āₜ · x₀ + √(1 − āₜ) · ε</div><p>Let x₀ = 0.8, ε = −0.6 and āₜ = 0.64. The noisy coordinate is 0.8 × 0.8 + 0.6 × (−0.6) = 0.28. If an oracle returns the exact ε, rearranging the equation recovers 0.8. At low signal levels that inversion also magnifies any prediction error.</p></section>
+<section class="lab" id="lab" data-lab="diffusion"><p class="eyebrow">Interactive experiment</p><h2>Mix signal and noise</h2><p>Keep x₀ = 0.8 and ε = −0.6 fixed. Change the cumulative signal coefficient āₜ.</p><label for="parameter">Signal coefficient</label><input id="parameter" type="range" min="0" max="1" step="0.01" value="0.64"/><output for="parameter"></output><div class="bars"></div><p class="lab-result" aria-live="polite"></p><noscript>Enable JavaScript to change the experiment. The worked example gives the starting calculation.</noscript></section>
+<section class="check" id="self-check"><p class="eyebrow">Check your understanding</p><h2>At āₜ = 0.01, what is the multiplier on an error in predicted noise when estimating x₀?</h2><details><summary>Reveal the explanation</summary><p>Its magnitude is √0.99 / √0.01 ≈ 9.95. A small noise prediction error can cause a much larger error in a single clean-sample estimate.</p></details></section>
+<h2 id="glossary"><a href="#glossary">Glossary</a></h2>
+<ul>
+<li><strong>Noise schedule.</strong> The choice of how the signal and noise coefficients vary over diffusion timesteps.</li>
+<li><strong>Sampler.</strong> The update rule that moves a sample through successive noise levels.</li>
+</ul>
+<p class="source"><span class="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2006.11239">Denoising Diffusion Probabilistic Models · Ho et al. ↗</a></p>
+    <p class="source"><a href="../downloads/chapters/06-diffusion.mdx" download>Download this chapter (.mdx)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>All MDX and components (.zip)</a></p>
+    <div class="next"><span class="eyebrow">Read next</span><a href="retrieval.html">Retrieval &amp; grounded answers →</a></div>
+    <nav class="end-links" aria-label="Book navigation"><a href="llm-foundation.html">Previous: LLM foundation</a><a href="index.html">All chapters</a></nav>
+  </article>
+</main>
+
+  <footer class="wrap"><p aria-hidden="true">* * *</p><a href="../index.html">| AI IN DEPTH |</a><p>An illustrated reference manual</p><a href="#main">Back to top</a></footer>
+</body>
+</html>

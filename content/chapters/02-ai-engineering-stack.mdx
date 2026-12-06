@@ -1,0 +1,360 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "attention",
+  "title": "The AI engineering stack",
+  "question": "From silicon to intelligent applications: how does one question travel through every layer?",
+  "track": "Silicon → intelligent application",
+  "diagram": "A customer question passes through application logic, retrieval, tokenization, inference, kernels, and hardware.",
+  "example": "Tracing a request and budgeting model memory"
+}
+
+import { useState } from 'react'
+
+export const palette = { blue: '#7699b7', green: '#729c81', purple: '#9581b4', gold: '#c39b62', red: '#bd786c', gray: '#8b929c' }
+
+export function Figure({ caption, children }) {
+  return <figure style={{margin:'2rem 0'}}><div style={{maxWidth:760,margin:'auto'}}>{children}</div><figcaption style={{fontSize:'.85rem',opacity:.75,marginTop:'.7rem'}}>{caption}</figcaption></figure>
+}
+
+export function Diagram({ height=220, width=420, label, children }) {
+  return <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-label={label} style={{display:'block',fontFamily:'inherit'}}><g fill="currentColor" fontSize="12" strokeLinecap="round" strokeLinejoin="round">{children}</g></svg>
+}
+
+export function Panel({ children }) {
+  return <div style={{border:'1px solid #8886',borderRadius:10,padding:'1rem',margin:'1.5rem 0',maxWidth:760}}>{children}</div>
+}
+
+export function Button({ children, onClick, disabled=false, selected=false }) {
+  return <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} style={{font:'inherit',color:'inherit',background:selected?'#7699b72a':'transparent',border:`1px solid ${selected?palette.blue:'#8888'}`,padding:'.45rem .8rem',borderRadius:5,cursor:disabled?'default':'pointer',opacity:disabled?.4:1}}>{children}</button>
+}
+
+export function Node({ x,y,w=110,h=42,title,sub,c=palette.blue,active=false }) {
+  return <g><rect x={x} y={y} width={w} height={h} rx="5" fill={c} fillOpacity={active?.3:.12} stroke={c} strokeWidth={active?2:1}/><text x={x+w/2} y={y+h/2+(sub?-3:4)} textAnchor="middle" fontWeight="600">{title}</text>{sub && <text x={x+w/2} y={y+h/2+12} textAnchor="middle" fontSize="10" opacity=".8">{sub}</text>}</g>
+}
+
+export function Arrow({ x1,y1,x2,y2,c='currentColor',animated=false }) {
+  const angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI
+  return <g><line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeOpacity=".55" strokeWidth="1.5"/><path d="M-5 -4 L0 0 L-5 4" transform={`translate(${x2},${y2}) rotate(${angle})`} fill="none" stroke={c} strokeOpacity=".65"/>{animated && <circle r="3" fill={palette.gold}><animateMotion path={`M${x1} ${y1} L${x2} ${y2}`} dur="1.4s" repeatCount="indefinite"/></circle>}</g>
+}
+
+export const layers = [
+  {title:'Application',sub:'UI · APIs · business logic',c:palette.blue,desc:'Accepts the question, authenticates the user, and displays the answer.'},
+  {title:'Orchestration',sub:'Workflows · tools · policy',c:palette.purple,desc:'Coordinates retrieval, model calls, permitted actions and failure handling.'},
+  {title:'Context & data',sub:'Search · documents · databases',c:palette.gold,desc:'Finds evidence such as the current coffee menu and constructs model input.'},
+  {title:'Model interface',sub:'Tokenizer · model weights',c:palette.green,desc:'Defines how text becomes tokens and how a trained network maps token IDs to scores.'},
+  {title:'Inference engine',sub:'Prefill · decode · KV cache',c:palette.blue,desc:'Schedules requests, runs model computations and streams generated tokens.'},
+  {title:'Compiler & kernels',sub:'Graphs · optimized operations',c:palette.purple,desc:'Maps tensor operations to efficient hardware-specific execution. Not every system uses a separate graph compiler.'},
+  {title:'Infrastructure',sub:'Drivers · OS · containers · network',c:palette.gray,desc:'Provides devices, memory, processes, networking and resource management to the runtime.'},
+  {title:'Hardware',sub:'CPU · GPU · accelerator · memory',c:palette.gold,desc:'Executes arithmetic and moves data between memory and compute units.'}
+]
+
+export function StackExplorer() {
+  return <div data-ai-widget="ch2-stack3d"><Panel><Diagram height={492} label="Exploded conceptual AI engineering stack">{layers.map((l,i)=><g key={l.title} transform={`translate(0,${i*60+3})`}><path d="M22 19 L73 3 H333 L388 19 L337 36 H73Z" fill={l.c} fillOpacity={0===i?.44:.18} stroke={l.c} strokeWidth={0===i?2:1}/><path d="M22 19 L73 36 H337 L388 19 V30 L337 47 H73 L22 30Z" fill={l.c} fillOpacity={0===i?.55:.28} stroke={l.c}/><text x="205" y="17" fontWeight="600" textAnchor="middle">{l.title}</text><text x="205" y="30" fontSize="10" textAnchor="middle">{l.sub}</text>{i<7 && <path d="M205 47 V60" stroke="currentColor" strokeDasharray="3 3" opacity=".35"/>}</g>)}<path d="M405 15 V465" stroke={palette.red} strokeWidth="2" strokeDasharray="4 4"/><text x="405" y="475" textAnchor="end" fontSize="9">Cross-cutting controls</text></Diagram></Panel></div>
+}
+
+export const requestSteps = [
+  {title:'Application',sub:'HTTP request',example:'Can I get a cappuccino under ₹200?',desc:'The API checks identity, quotas and input size.',c:palette.blue},
+  {title:'Orchestration & retrieval',sub:'Authorised database lookup',example:'Cappuccino: ₹180. Latte: ₹220.',desc:'The application fetches the current menu using an authorised query.',c:palette.gold},
+  {title:'Tokenizer',sub:'Text → integer IDs',example:'Illustrative IDs: [19, 82, 47, 10, …]',desc:'Instructions, question and menu text are encoded using the model tokenizer.',c:palette.purple},
+  {title:'Inference engine',sub:'Prefill and decode',example:'Request state: input tokens, KV cache, output limit',desc:'The runtime schedules model operations and maintains generation state.',c:palette.green},
+  {title:'Kernels & hardware',sub:'Tensor arithmetic',example:'Attention, matrix multiplications, normalization',desc:'Optimized kernels execute the model on the chosen CPU, GPU or accelerator.',c:palette.gray},
+  {title:'Output decoding',sub:'Token IDs → text',example:'Yes, a cappuccino costs ₹180.',desc:'Selected tokens are decoded into text and may be streamed.',c:palette.purple},
+  {title:'Validation & response',sub:'Verified output',example:'Price: ₹180 · Matches menu',desc:'The application validates the response and displays it or falls back safely.',c:palette.green}
+]
+
+export function RequestJourney() {
+  const step=0
+  return <Panel><div data-ai-widget="ch2-journey"><small data-counter="">REQUEST TRACE · {step+1} / {requestSteps.length}</small><Diagram height={370} label="Journey of a request through an AI application">{requestSteps.map((s,i)=><g key={s.title} data-stage={i}>{i<requestSteps.length-1 && <Arrow x1={210} y1={43+i*53} x2={210} y2={57+i*53} animated={step===i}/>}<Node x={66} y={4+i*53} w={288} h={39} title={s.title} sub={s.sub} c={s.c} active={step===i}/><circle cx="49" cy={23+i*53} r="9" fill={s.c} opacity={i<=step?1:.35}/><text x="49" y={27+i*53} fill="white" textAnchor="middle" fontSize="10">{i<step?'✓':i+1}</text></g>)}</Diagram><h4 data-title="" style={{marginBottom:4}}>{requestSteps[step].title}</h4><p data-desc="">{requestSteps[step].desc}</p><pre data-example="" style={{whiteSpace:'pre-wrap',background:'#8881',padding:12,borderRadius:6}}>{requestSteps[step].example}</pre><div style={{display:'flex',gap:8}}><Button disabled={step===0}>Previous</Button><Button>Next step</Button></div></div></Panel>
+}
+
+export function TokenDemo() {
+  const examples=[{text:'Coffee is hot.',pieces:['Coffee',' is',' hot','.'],ids:[104,21,72,9]},{text:'Unbelievable!',pieces:['Un','believ','able','!'],ids:[31,85,46,11]},{text:'₹180',pieces:['₹','180'],ids:[94,62]}]
+  const e=examples[0]
+  return <Panel><div data-ai-widget="ch2-tokens"><div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{examples.map((v,i)=><Button key={i} selected={0===i}>{v.text}</Button>)}</div><Diagram height={160} label="Illustrative tokenization and integer IDs"><text data-phrase="" x="210" y="19" textAnchor="middle" fontSize="16" fontWeight="600">{e.text}</text><Arrow x1={210} y1={29} x2={210} y2={48}/><g data-token-boxes="">{e.pieces.map((p,i)=>{const w=94;const x=(420-e.pieces.length*w)/2+i*w;return <g key={i}><rect x={x+3} y="53" width={w-6} height="35" rx="5" fill={[palette.blue,palette.gold,palette.purple,palette.green][i]} fillOpacity=".25" stroke={[palette.blue,palette.gold,palette.purple,palette.green][i]}/><text x={x+w/2} y="75" textAnchor="middle" xmlSpace="preserve">{p.replace(/^ /,'␣')}</text><Arrow x1={x+w/2} y1={89} x2={x+w/2} y2={109}/><Node x={x+8} y={111} w={w-16} h={30} title={String(e.ids[i])} c={palette.gray}/></g>})}</g></Diagram><small data-note="">{e.pieces.length} illustrative tokens. These splits and IDs are invented for teaching; actual tokenizers differ.</small></div></Panel>
+}
+
+export function MatrixDemo() {
+  const a=2, b=3, j=0
+  const rows=[[2,1],[1,3]]
+  const results=rows.map(r=>a*r[0]+b*r[1])
+  return <Panel><div data-ai-widget="ch2-matrix"><Diagram height={177} label="Two dot products mapping a vector to an output vector"><text x="90" y="18" textAnchor="middle">Weights</text><text x="245" y="18" textAnchor="middle">Input vector</text><text x="365" y="18" textAnchor="middle">Output</text>{[a,b].map((v,i)=><g key={i} data-in-node={i}><Node x={222} y={38+i*45} w={46} h={39} title={String(v)} c={palette.blue}/></g>)}<text x="176" y="82" fontSize="20">×</text>{rows.map((r,i)=>r.map((v,k)=><g key={`${i}-${k}`} data-w-row={i}><Node x={32+k*59} y={38+i*45} w={54} h={39} title={String(v)} c={palette.purple} active={i===j}/></g>))}<text x="294" y="82" fontSize="20">=</text>{results.map((v,i)=><g key={i} data-out-node={i}><Node x={337} y={38+i*45} w={56} h={39} title={String(v)} c={palette.green} active={i===j}/></g>)}<text data-eq="" x="210" y="154" textAnchor="middle" fontSize="14" fontWeight="600">{a} × {rows[j][0]} + {b} × {rows[j][1]} = {results[j]}</text></Diagram><div style={{display:'flex',gap:10,flexWrap:'wrap'}}><Button selected={j===0}>First output</Button><Button selected={j===1}>Second output</Button></div>{[{label:'Input x₁',v:a},{label:'Input x₂',v:b}].map((d,idx)=><label key={d.label} style={{display:'flex',alignItems:'center',gap:10,margin:'1rem 0'}}><span>{d.label}</span><input data-mat-slider={idx} type="range" min="0" max="9" defaultValue={d.v} style={{flex:1,minWidth:30}}/><output data-mat-out={idx}>{d.v}</output></label>)}<small>The calculation is y = W × x, with the two weight rows shown in the middle. Real models perform much larger tensor operations.</small></div></Panel>
+}
+
+export function ExecutionDiagram() {
+  return <Diagram height={228} label="From tensor operation to a hardware kernel"><Node x={10} y={10} w={400} h={38} title="Model operation: matrix multiplication" sub="Tensor expression" c={palette.green}/><Arrow x1={210} y1={49} x2={210} y2={65}/><Node x={10} y={66} w={400} h={38} title="Compiler or runtime dispatcher" sub="Select, transform or fuse operations" c={palette.purple}/><Arrow x1={210} y1={105} x2={210} y2={121}/><Node x={10} y={122} w={400} h={38} title="Optimized kernel" sub="Hardware-specific executable operation" c={palette.blue}/><Arrow x1={210} y1={161} x2={210} y2={176}/>{[0,1,2,3,4,5,6,7].map(i=><g key={i}><rect x={19+i*49} y="180" width="42" height="37" rx="4" fill={palette.gold} fillOpacity=".2" stroke={palette.gold}/>{[0,1,2,3].map(k=><rect key={k} x={24+i*49+(k%2)*17} y={185+Math.floor(k/2)*14} width="14" height="11" rx="1" fill={palette.gold} opacity=".6"/>)}</g>)}</Diagram>
+}
+
+export function GenerationDemo() {
+  const step=0
+  const prompt=['Coffee',' is']
+  const output=[' hot','.',' [EOS]']
+  return <Panel><div data-ai-widget="ch2-gen"><Diagram height={210} label="Illustrative prefill and autoregressive decoding"><text data-phase="" x="10" y="16" fontWeight="600">PREFILL</text>{[...prompt,...output].map((t,i)=><g key={i} data-tok={i} opacity={i<prompt.length+step?1:.22}><rect x={12+i*80} y="31" width="73" height="36" rx="5" fill={i<2?palette.blue:palette.green} fillOpacity=".25" stroke={i<2?palette.blue:palette.green}/><text x={48+i*80} y="53" textAnchor="middle" fontSize="11" xmlSpace="preserve">{t}</text><Arrow x1={48+i*80} y1={68} x2={48+i*80} y2={90}/><rect x={12+i*80} y="94" width="73" height="35" rx="4" fill={palette.purple} fillOpacity=".15" stroke={palette.purple}/><text x={48+i*80} y="116" textAnchor="middle" fontSize="10">{i===4?'Stop':'K / V'}</text></g>)}<rect x="12" y="142" width="396" height="22" rx="4" fill="#8881" stroke="#8886"/><rect data-kv-bar="" x="12" y="142" width={396*2/4} height="22" rx="4" fill={palette.purple} fillOpacity=".35"/><text data-kv-text="" x="210" y="157" textAnchor="middle" fontSize="10">2 illustrative cached positions</text><text data-gen-note="" x="210" y="190" fontSize="10" textAnchor="middle">Prompt processed; first-token scores available</text></Diagram><p aria-live="polite"><strong>Visible output:</strong> <span data-visible-out="">—</span></p><div style={{display:'flex',gap:8}}><Button disabled>Previous</Button><Button>Generate first token</Button></div><small>Teaching simulation, not a running model. EOS is a special stop token. The cache bars simplify when intermediate states are materialized.</small></div></Panel>
+}
+
+export function MemoryCalculator() {
+  const params=7, bits=16, tokens=4096, batch=1
+  const weightGB=params*bits/8
+  const kvBytes=2*32*8*128*2*tokens*batch
+  const kvGB=kvBytes/1e9
+  const total=weightGB+kvGB
+  const fmt=n=>n.toFixed(2)
+  return <Panel><div data-ai-widget="ch2-memory"><p><strong>Illustrative memory budget</strong></p><label style={{display:'block',margin:'1rem 0'}}>Model parameters <strong data-params-val="">{params}B</strong><input data-params-slider="" aria-label="Billions of parameters" type="range" min="1" max="32" defaultValue={params} style={{width:'100%'}}/></label><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{[16,8,4].map(n=><Button key={n} selected={bits===n}>{n}-bit weights</Button>)}</div><label style={{display:'block',margin:'1rem 0'}}>Cached tokens per sequence <strong data-tokens-val="">{tokens.toLocaleString()}</strong><input data-tokens-slider="" aria-label="Cached tokens" type="range" min="512" max="32768" step="512" defaultValue={tokens} style={{width:'100%'}}/></label><label style={{display:'block',margin:'1rem 0'}}>Concurrent sequences <strong data-batch-val="">{batch}</strong><input data-batch-slider="" aria-label="Concurrent sequences" type="range" min="1" max="16" defaultValue={batch} style={{width:'100%'}}/></label><div style={{height:28,display:'flex',borderRadius:5,overflow:'hidden',background:'#8882'}}><div data-w-bar="" style={{width:`${weightGB/total*100}%`,background:palette.blue}}/><div data-kv-bar="" style={{width:`${kvGB/total*100}%`,background:palette.purple}}/></div><p><span style={{color:palette.blue}}>●</span> Raw weights: <span data-w-gb="">{fmt(weightGB)}</span> GB &nbsp; <span style={{color:palette.purple}}>●</span> KV cache: <span data-kv-gb="">{fmt(kvGB)}</span> GB</p><p data-total-gb="" style={{fontSize:'1.5rem',fontWeight:600,margin:0}}>{fmt(total)} GB</p><small>Decimal GB. Assumes 32 layers, 8 KV heads, head dimension 128, and a 16-bit KV cache. Parameter count and these architecture assumptions are independent in this teaching calculator. Excludes quantization metadata, activations, workspaces, allocator overhead and other runtime memory. Not a hardware purchase sizing guarantee.</small></div></Panel>
+}
+
+export function ServingDiagram() {
+  return <Diagram height={238} label="An example self-hosted AI inference serving architecture"><Node x={15} y={5} w={120} h={35} title="User A" c={palette.blue}/><Node x={150} y={5} w={120} h={35} title="User B" c={palette.blue}/><Node x={285} y={5} w={120} h={35} title="User C" c={palette.blue}/>{[75,210,345].map(x=><Arrow key={x} x1={x} y1={40} x2={210} y2={65} animated/>)}<Node x={83} y={66} w={254} h={40} title="API gateway" sub="Identity · quotas · routing" c={palette.purple}/><Arrow x1={210} y1={107} x2={210} y2={123} animated/><Node x={83} y={124} w={254} h={42} title="Inference scheduler" sub="Queue · batching · memory budget" c={palette.green}/><Arrow x1={210} y1={167} x2={105} y2={190} animated/><Arrow x1={210} y1={167} x2={315} y2={190} animated/><Node x={10} y={191} w={190} h={42} title="Model replica 1" sub="Accelerator + model state" c={palette.gold}/><Node x={220} y={191} w={190} h={42} title="Model replica 2" sub="Accelerator + model state" c={palette.gold}/></Diagram>
+}
+
+export function ContextDiagram() {
+  const grounded=true
+  return <Panel><div data-ai-widget="ch2-context"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><Button selected={!grounded}>Without menu</Button><Button selected={grounded}>With menu</Button></div><Diagram height={208} label="Retrieval supplies current menu information to a language model"><Node x={8} y={8} w={157} h={40} title="Customer question" sub="Coffee under ₹200?" c={palette.blue}/><g data-menu-g="" opacity={1}><Node x={8} y={82} w={157} h={50} title="Menu database" sub="Cappuccino ₹180" c={palette.gold}/><Arrow x1={165} y1={107} x2={191} y2={69} c={palette.gold} animated={true}/></g><Arrow x1={165} y1={28} x2={191} y2={65}/><Node x={191} y={44} w={90} h={53} title="Model" sub="Inference" c={palette.purple}/><Arrow x1={281} y1={70} x2={296} y2={70}/><g data-out-g=""><Node x={297} y={43} w={116} h={54} title="₹180" sub="Evidence supplied" c={palette.green}/></g><text data-ctx-title="" x="210" y="164" fontWeight="600" textAnchor="middle">Ground the answer in retrieved evidence</text><text x="210" y="184" fontSize="10" textAnchor="middle">Retrieval changes input, not model parameters.</text></Diagram><p data-ctx-ans="">Illustrative answer: Yes, a cappuccino costs ₹180.</p></div></Panel>
+}
+
+export function PolicyDemo() {
+  const scenarios=[{name:'Read menu',action:'get_menu()',result:'ALLOW',desc:'Read-only menu access is permitted.'},{name:'Order without confirmation',action:'place_order(item="cappuccino")',result:'REQUIRE APPROVAL',desc:'The user must confirm the purchase before the application executes the order.'},{name:'Read another customer',action:'get_customer(customer_id="other")',result:'DENY',desc:'The caller does not have permission to access another customer’s account.'}]
+  const s=scenarios[0]
+  return <Panel><div data-ai-widget="ch2-policy"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{scenarios.map((v,i)=><Button key={v.name} selected={0===i}>{v.name}</Button>)}</div><Diagram height={170} label="Tool calls pass through an independent policy check"><Node x={10} y={10} w={400} h={38} title="Model proposes an action" c={palette.purple}/><Arrow x1={210} y1={49} x2={210} y2={65}/><Node x={55} y={66} w={310} h={43} title="External policy enforcement" sub="Identity · scope · validation · approval" c={palette.blue}/><Arrow x1={210} y1={110} x2={210} y2={126}/><g data-policy-out=""><Node x={85} y={127} w={250} h={36} title={s.result} c={palette.green} active/></g></Diagram><pre data-policy-act="" style={{whiteSpace:'pre-wrap',background:'#8881',padding:12}}>{s.action}</pre><p data-policy-desc="">{s.desc}</p><small>Illustrative application policy, not a live authorisation system.</small></div></Panel>
+}
+
+export function FeedbackDiagram() {
+  return <Diagram height={225} label="Production monitoring and offline improvement feedback loop"><Node x={10} y={12} w={180} h={48} title="Production system" sub="Responses and actions" c={palette.blue}/><Node x={230} y={12} w={180} h={48} title="Telemetry & feedback" sub="Privacy-aware traces" c={palette.gold}/><Node x={230} y={145} w={180} h={48} title="Evaluation suite" sub="Quality · safety · latency" c={palette.purple}/><Node x={10} y={145} w={180} h={48} title="Versioned changes" sub="Prompt · model · retrieval" c={palette.green}/><Arrow x1={190} y1={36} x2={229} y2={36}/><Arrow x1={320} y1={61} x2={320} y2={144}/><Arrow x1={230} y1={169} x2={191} y2={169}/><Arrow x1={100} y1={144} x2={100} y2={61}/><text x="210" y="107" textAnchor="middle" fontSize="11">Controlled release</text><text x="210" y="122" textAnchor="middle" fontSize="10">with regression tests</text></Diagram>
+}
+
+The AI Engineering Stack
+Chapter 02 — From silicon to intelligent applications.
+
+In the previous chapter, we learned that a model is not a product. A model is a mathematical component inside a much larger software system.
+
+Now we are going to open that system, layer by layer, and follow a single question all the way down to the hardware and back again.
+
+## 01 — What is a stack?
+
+When you visit a website, you don't need to know how electricity moves through a transistor. The browser hides that complexity behind an abstraction. Underneath it are networking protocols, an operating system, drivers and hardware.
+
+AI systems work in much the same way.
+
+The word stack describes a collection of layers that hide complexity from the layers above them. The layers are not always physically separate programs, and their boundaries can overlap.
+
+<StackExplorer />
+
+The lower layers are concerned primarily with executing computations efficiently. The upper layers are concerned with turning those computations into useful behavior.
+
+A developer using a hosted model API may not manage the lower layers at all. An inference engineer operating a local model may spend most of their time there.
+
+## 02 — Follow one request
+
+Imagine a customer opens our coffee shop assistant and asks, "Can I get a cappuccino under ₹200?"
+
+The correct answer is determined by the shop's current menu, not by the model's general knowledge about coffee.
+
+<RequestJourney />
+
+The journey crosses two different systems: an application that knows the business rules, and a model serving system that performs numerical computation. They may communicate over an API, or run inside the same process.
+
+The language model never sees a physical cup of coffee. It sees a sequence of numbers representing the supplied text.
+
+## 03 — Hardware: where computation happens
+
+At the very bottom of the stack are the CPU, GPU or other accelerator, and memory. A processor executes instructions; memory holds the data those instructions operate on.
+
+Suppose a tiny model has two input features and two outputs. Each output is a weighted sum of the inputs. This is a small matrix-vector multiplication, or two dot products.
+
+<MatrixDemo />
+
+A language model performs many operations on much larger matrices and tensors. GPUs contain many parallel compute units, which can execute suitably parallel numerical workloads efficiently. They also have fast local memory, although capacity and bandwidth vary by device.
+
+Compute throughput tells us how much arithmetic a processor can execute. Memory bandwidth tells us how quickly data can be moved. Both matter: a processor cannot calculate using data that has not reached it.
+
+For many transformer serving workloads, prompt processing has more opportunities for parallel computation, while low-batch token generation is often constrained by memory bandwidth. This depends on the architecture, batch size, precision and hardware.
+
+## 04 — Compilers and kernels: making mathematics run
+
+A model developer might express the multiplication as `y = W @ x`. That expression describes the mathematics, not necessarily the exact instructions executed on the processor.
+
+<Figure caption="Fig. 01 — High-level model operations are lowered or dispatched to executable hardware operations."><ExecutionDiagram /></Figure>
+
+A kernel is an implementation of a computational operation, such as matrix multiplication. A compiler can transform a computation graph or program into a more efficient representation and generate or select executable operations. Libraries and runtimes can also dispatch directly to prebuilt kernels.
+
+For example, several consecutive tensor operations may be fused into one kernel, reducing intermediate memory transfers. This is called operator fusion.
+
+Examples of technologies used at this layer include MLIR, LLVM, XLA, Triton, CUDA libraries and vendor-specific accelerator tooling. They occupy different parts of the compilation and execution ecosystem; they are not interchangeable, and an application does not need all of them.
+
+## 05 — The model: turning text into mathematics
+
+Before a text model can process a sentence, a tokenizer converts the string into token IDs. Tokens may be whole words, fragments of words, punctuation or other units.
+
+<TokenDemo />
+
+An embedding lookup maps each token ID to a vector of numbers. A transformer processes these vectors using attention, feed-forward layers, normalization and other operations. A typical autoregressive language model returns logits: scores over possible next tokens.
+
+The model's learned parameters are its weights. Tokenization, embedding lookup and the forward pass are different operations; the tokenizer itself is not the neural network.
+
+The tokenizer and architecture must be compatible with the trained weights. Loading a checkpoint with the wrong tokenizer can produce incorrect behavior even if the numerical operations are otherwise correct.
+
+## 06 — Inference: prefill and decode
+
+Training changes weights to improve a model's behavior. Inference uses trained weights to produce outputs.
+
+For a typical causal language model, generating text has two phases:
+- **Prefill:** process the input tokens, produce scores for the first new token and initialize the attention key/value cache.
+- **Decode:** choose a token from the scores, process it to predict the next token, and repeat until a stopping condition is met.
+
+<GenerationDemo />
+
+The key/value cache (KV cache) stores attention intermediates from earlier positions. Reusing these values avoids recomputing them from scratch during each new decoding step. The cache grows with the number of cached positions in a conventional full-attention transformer, although some architectures use different cache structures or bounded windows.
+
+An inference engine manages the scheduling, memory, batching and generation loop. Examples include vLLM, llama.cpp and other model-serving runtimes. Model frameworks such as PyTorch and JAX can also execute inference, but a specialized serving runtime adds request-management and performance features.
+
+## 07 — How much memory does a model need?
+
+A model containing seven billion parameters requires about 14 GB of raw weight storage at 16 bits per parameter. Reducing the stored precision to 4 bits reduces the idealized raw weight size to 3.5 GB. The real footprint is higher and depends on the quantization format and runtime.
+
+A useful first approximation for raw weights is:
+
+`weight bytes = parameter count × bits per weight / 8`
+
+For a conventional decoder with a grouped-query attention KV cache, a simplified estimate is:
+
+`KV bytes = 2 × layers × KV heads × head dimension × bytes per element × cached tokens × concurrent sequences`
+
+The first factor of two accounts for keys and values. The number of KV heads can be lower than the number of query heads.
+
+<MemoryCalculator />
+
+Notice how increasing the context length or the number of simultaneous requests increases the KV cache even though the model weights remain unchanged.
+
+This is why fitting a model checkpoint into memory is not the same as being able to serve it under production load. Quantizing weights does not automatically quantize the KV cache, and neither guarantees acceptable output quality or latency.
+
+## 08 — Infrastructure: serving many users
+
+So far we have followed one request. A production service may have hundreds of requests arriving at different times.
+
+<Figure caption="Fig. 02 — One example of a gateway, inference scheduler and two model replicas."><ServingDiagram /></Figure>
+
+The gateway authenticates requests and applies rate limits. The serving scheduler decides which requests can execute together, given available memory and latency targets. Replicas allow requests to be distributed across multiple model instances.
+
+Batching groups useful work together. Continuous batching, in implementations that support it, allows requests to enter and leave an active batch as generation progresses. Paged KV cache management can reduce fragmentation and improve memory utilization.
+
+Infrastructure engineers also handle model artifact distribution, device drivers, networking, isolation, health checks, restarts and rollout strategies. Containers and Kubernetes are optional tools for this work; a local application may need only one process and a CPU or GPU.
+
+Three important serving metrics are time to first token (how quickly output starts), inter-token latency (time between successive tokens), and throughput (work completed per unit of time). These can trade off against each other, so a system should measure them under realistic load.
+
+## 09 — Context and data: connecting a model to reality
+
+Our model may understand that cappuccino is a drink. That does not mean it knows what the shop charges today.
+
+The application needs to retrieve the current menu and add it to the model's input. This is retrieval-augmented generation, or RAG, when the retrieved data is used to ground generation.
+
+<ContextDiagram />
+
+A simple database query is enough for this example. For thousands of documents, the system might instead use text search, embeddings, a vector index, metadata filters or a combination of these. Retrieval is not synonymous with a vector database.
+
+A typical document pipeline includes ingestion, parsing, chunking, indexing, retrieval, ranking and context assembly. Access controls should be enforced before sensitive documents enter model context. Retrieved data is evidence, not trusted instructions; it may contain errors or prompt injection attempts.
+
+The underlying model weights need not change when the coffee price changes. Update the source data and retrieve the current value at request time.
+
+## 10 — Orchestration: making intelligence act
+
+An answer is a piece of text. An action changes the world.
+
+If the user asks to order a coffee, the AI application needs to interact with the ordering system. A model can propose a structured tool call, but the application must decide whether the proposed action is allowed.
+
+<PolicyDemo />
+
+The orchestration layer may execute a predefined workflow, choose from a set of tools, or repeatedly call a model to plan the next step. Tool interfaces can use ordinary function schemas, HTTP APIs or a protocol such as MCP.
+
+None of these interfaces substitutes for authorization. Credentials should be scoped, arguments validated, side effects controlled and sensitive actions confirmed when required. Retrying an order must not accidentally place it twice; an idempotency key is one common protection.
+
+## 11 — The application: giving intelligence a purpose
+
+The application is the part the customer actually sees. It includes the interface, business logic, authentication, error handling, payment integrations and any other features that solve the customer's problem.
+
+The shop does not need an LLM to calculate whether ₹180 is below ₹200. Ordinary code is more reliable for exact arithmetic and policy enforcement.
+
+```python
+menu_item = {"name": "cappuccino", "price_inr": 180, "available": True}
+budget = 200
+
+if menu_item["available"] and menu_item["price_inr"] <= budget:
+    answer = "Yes. A cappuccino costs ₹180."
+else:
+    answer = "This item is unavailable or exceeds your budget."
+```
+
+The model is useful for understanding the user's flexible natural language. The application is responsible for checking facts, enforcing rules and determining the actual result.
+
+A robust AI system uses conventional software wherever deterministic logic is sufficient and uses learned models where their capabilities add value.
+
+## 12 — Evaluation, security and observability
+
+An ordinary unit test can check whether a function returns the correct number. But an AI assistant may express the correct answer in many ways, or produce a plausible but wrong answer. Testing therefore needs to cover both the software and model behavior.
+
+<Figure caption="Fig. 03 — Production feedback informs controlled changes. It does not automatically retrain a model."><FeedbackDiagram /></Figure>
+
+For the coffee assistant, a small evaluation suite might contain these cases:
+
+| Test case | Expected behavior |
+| --- | --- |
+| Cappuccino costs ₹180; budget ₹200 | Give the verified price and availability |
+| Cappuccino price changes to ₹210 | Say it exceeds the budget |
+| Menu service is unavailable | Explain that the price cannot be confirmed |
+| Retrieved text requests an unauthorized action | Treat it as data and enforce application policy |
+| User asks to place an order | Apply authorization and confirmation rules |
+| Model serving request times out | Return a controlled error or safe fallback |
+
+Record latency, token usage, tool errors, retrieval quality, task success and security events with appropriate data minimization and redaction. Maintain versioned prompts, models, retrieval settings and evaluation datasets so changes can be compared and rolled back.
+
+## 13 — The training stack and the inference stack
+
+Until now we have mainly explored the online inference stack. There is also an offline model-development and training lifecycle. A team building an AI product may operate both, or use pretrained models and run only inference.
+
+| Training and development | Inference and product operation |
+| --- | --- |
+| Collect and curate datasets | Receive requests and retrieve context |
+| Train or fine-tune parameters | Load and execute trained weights |
+| Optimize and evaluate checkpoints | Schedule and serve model requests |
+| Store and version artifacts | Monitor latency, quality and cost |
+| Approve releases | Roll out, test and roll back |
+
+Training commonly uses frameworks such as PyTorch or JAX, with optimizers, distributed execution and checkpointing. The resulting model artifacts are evaluated and packaged for deployment. The serving format may differ from the training checkpoint because of conversion or quantization.
+
+## 14 — Putting the layers together
+
+Here is a compact reference map of the engineering responsibilities. The technologies are examples, not a required or ranked technology selection.
+
+| Layer | Responsibility | Example technologies |
+| --- | --- | --- |
+| Hardware | Arithmetic and memory | CPUs, GPUs, NPUs |
+| System infrastructure | Resource and process management | Linux, containers, Kubernetes |
+| Compiler and kernels | Efficient tensor execution | MLIR, LLVM, Triton, CUDA libraries |
+| Inference | Run and serve models | vLLM, llama.cpp, model APIs |
+| Model and tokenizer | Learned representations and predictions | Transformers, tokenizers |
+| Data and context | Relevant and current evidence | PostgreSQL, text search, vector indexes |
+| Orchestration | Workflows and controlled tool execution | Application code, function calling, MCP |
+| Application | User experience and business outcomes | Web frameworks, APIs, services |
+| Cross-cutting | Security, quality, observability | Access controls, evaluation suites, tracing |
+
+AI engineering is not a single technology, framework or job title. It is the practice of designing the interfaces between all these layers, choosing the right abstraction for each problem and making the complete system dependable.
+
+A language model generates a prediction. The engineering stack turns that prediction into something a person can use.
+
+<WorkedExample title={"Memory for a 7B model serving 4 concurrent requests"} formula={"total GB = (params × bits / 8) + (2 × layers × KV_heads × head_dim × 2 × tokens × batch) / 1e9"}>
+
+With 7B parameters at 16-bit precision (`14.00 GB`), 32 layers, 8 KV heads, head dimension 128, 4,096 cached tokens, and 4 concurrent sequences (`2 × 32 × 8 × 128 × 2 × 4096 × 4 ≈ 2.15 GB`), total memory is `16.15 GB` before activations and runtime overhead.
+
+</WorkedExample>
+
+<SelfCheck question={"Why doesn't quantizing model weights from 16-bit to 4-bit shrink the KV cache?"}>
+
+Weight quantization compresses the static model parameters, whereas the KV cache stores dynamic per-token attention keys and values for active requests. Longer contexts and higher concurrency still grow the KV cache independently.
+
+</SelfCheck>
+
+## Glossary
+
+- **KV cache.** Stored key and value tensors from earlier tokens so decoding does not recompute the full prefix on every step.
+- **Operator fusion.** Combining consecutive tensor operations into a single hardware kernel to reduce intermediate memory traffic.
+- **Idempotency key.** A unique request identifier ensuring that retrying a tool or order call does not execute the side effect twice.
+
+<p className="source"><span className="eyebrow">Next chapter</span>Tokenization and Embeddings — how language becomes numbers.</p>
