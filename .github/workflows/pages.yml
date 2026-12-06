@@ -43,7 +43,7 @@ jobs:
       - name: Build site
         run: mix site.build
         env:
-          BASE_URL: https://ai-in-depth.github.io/
+          BASE_URL: https://ai-in-depth.github.io
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
