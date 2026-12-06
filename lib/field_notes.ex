@@ -6,7 +6,8 @@ defmodule FieldNotes do
     :title,
     :description,
     :body,
-    :prefix
+    :prefix,
+    :canonical_url
   ])
 
   EEx.function_from_file(:defp, :home, Path.join(@templates, "home.html.eex"), [:chapters])
@@ -33,6 +34,7 @@ defmodule FieldNotes do
       do: raise("MDX compilation failed. Install the locked dependencies with npm ci.")
 
     chapters = JSON.decode!(rendered)
+    base_url = System.get_env("BASE_URL", "")
     output = Path.join(@root, "dist")
     File.mkdir_p!(Path.join(output, "chapters"))
     File.cp_r!(Path.join(@root, "public"), output)
@@ -67,7 +69,8 @@ defmodule FieldNotes do
         "AI in Depth",
         "An illustrated field guide to modern AI systems.",
         home(chapters),
-        ""
+        "",
+        canonical_url(base_url, "")
       )
     )
 
@@ -77,7 +80,8 @@ defmodule FieldNotes do
         "Table of contents · AI in Depth",
         "Browse every chapter by subject or preview.",
         contents(chapters),
-        "../"
+        "../",
+        canonical_url(base_url, "chapters/")
       )
     )
 
@@ -90,13 +94,19 @@ defmodule FieldNotes do
           item["title"] <> " · AI in Depth",
           item["question"],
           chapter(item, index, chapters),
-          "../"
+          "../",
+          canonical_url(base_url, "chapters/" <> item["slug"] <> ".html")
         )
       )
     end
 
     output
   end
+
+  defp canonical_url("", _path), do: ""
+
+  defp canonical_url(base_url, path),
+    do: String.trim_trailing(base_url, "/") <> "/" <> path
 
   defp number(index), do: index |> Integer.to_string() |> String.pad_leading(2, "0")
 

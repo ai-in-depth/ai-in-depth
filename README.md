@@ -10,4 +10,4 @@ The MDX-only download includes the chapters, shared components, stylesheet, lab 
 
 ## Publishing
 
-The GitHub Actions workflow builds and deploys `dist/` to GitHub Pages when changes are pushed to `main` (or when run manually). In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.
+The GitHub Actions workflow builds and deploys `dist/` to GitHub Pages when changes are pushed to `main` (or when run manually). It uses `https://ai-in-depth.github.io/` as the canonical base URL. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**.

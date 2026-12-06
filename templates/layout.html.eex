@@ -6,6 +6,7 @@
   <meta name="description" content="<%= escape(description) %>">
   <meta name="theme-color" content="#fafafa">
   <title><%= escape(title) %></title>
+  <%= if canonical_url != "" do %><link rel="canonical" href="<%= escape(canonical_url) %>"><% end %>
   <link rel="icon" href="<%= prefix %>mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="<%= prefix %>site.css">
   <script defer src="<%= prefix %>d3.min.js"></script>
