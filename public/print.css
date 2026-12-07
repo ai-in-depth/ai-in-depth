@@ -1,0 +1,129 @@
+@page {
+  size: A4;
+  margin: 18mm 17mm 20mm;
+}
+
+@page :first {
+  margin: 0;
+}
+
+html {
+  scroll-behavior: auto;
+}
+
+body {
+  background: #fff;
+  font-size: 10.5pt;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.pdf-cover {
+  box-sizing: border-box;
+  height: 297mm;
+  padding: 28mm 22mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  break-after: page;
+}
+
+.pdf-cover img:first-child {
+  width: min(150mm, 100%);
+  margin-bottom: 16mm;
+}
+
+.pdf-cover p {
+  max-width: 125mm;
+}
+
+.pdf-cover p.eyebrow {
+  font-family: var(--mono);
+  font-size: 9pt;
+  text-transform: uppercase;
+}
+
+.pdf-cover img:last-child {
+  width: 125mm;
+  max-height: 105mm;
+  object-fit: contain;
+  margin: 15mm auto 0;
+}
+
+.book-toc {
+  break-after: page;
+}
+
+.book-toc h1 {
+  font: normal 24pt/1.15 Georgia, "Times New Roman", serif;
+}
+
+.book-toc li {
+  margin: 0 0 0.7em;
+}
+
+.book-toc a,
+.book-chapter a {
+  color: inherit;
+}
+
+.book-chapter {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 0;
+  box-shadow: none;
+  break-before: page;
+}
+
+.book-chapter h1 {
+  font: normal 26pt/1.12 Georgia, "Times New Roman", serif;
+  margin: 0 0 0.35em;
+  break-after: avoid;
+}
+
+.book-chapter h2,
+.book-chapter h3 {
+  break-after: avoid;
+}
+
+.book-chapter p {
+  orphans: 3;
+  widows: 3;
+}
+
+.book-chapter .chapter-plate {
+  max-width: none;
+  margin: 1.5rem auto;
+  break-inside: avoid;
+}
+
+.book-chapter figure,
+.book-chapter pre,
+.book-chapter table {
+  break-inside: avoid;
+}
+
+.book-chapter img,
+.book-chapter svg {
+  max-width: 100%;
+}
+
+.book-chapter button,
+.book-chapter input,
+.book-chapter select,
+.book-chapter textarea,
+.reader-tools,
+.reading-gauge,
+.source,
+.next,
+.end-links,
+.skip,
+footer {
+  display: none !important;
+}
+
+a {
+  text-decoration: none;
+}

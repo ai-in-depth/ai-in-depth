@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="An illustrated reference manual for understanding AI engineering.">
+  <title>AI in Depth · Complete guide</title>
+  <link rel="stylesheet" href="../site.css">
+  <link rel="stylesheet" href="../reader.css">
+  <link rel="stylesheet" href="../print.css">
+</head>
+<body class="pdf-book">
+  <header class="pdf-cover">
+    <img src="../masthead.svg" alt="AI in Depth" width="570" height="70">
+    <p class="eyebrow">AN ILLUSTRATED REFERENCE MANUAL</p>
+    <p>From foundational models and the full software stack to tokenization and reliable systems.</p>
+    <img src="../attention-plate.svg" alt="" width="820" height="640">
+  </header>
+  <nav class="book-toc" aria-label="Contents">
+    <h1>Contents</h1>
+    <ol>
+      <%= for {item, index} <- Enum.with_index(chapters) do %>
+        <li><a href="#chapter-<%= item["slug"] %>"><%= number(index + 1) %> · <%= escape(item["title"]) %></a></li>
+      <% end %>
+    </ol>
+  </nav>
+  <main>
+    <%= for {item, index} <- Enum.with_index(chapters) do %>
+      <article class="reading book-chapter" id="chapter-<%= item["slug"] %>">
+        <p class="eyebrow">AI IN DEPTH · CHAPTER <%= number(index + 1) %> · <%= item["words"] %> WORDS</p>
+        <h1><%= escape(item["title"]) %></h1>
+        <p class="dek"><%= escape(item["question"]) %></p>
+        <figure class="chapter-plate">
+          <img src="../plates/<%= item["slug"] %>.svg" alt="<%= escape(item["diagram"]) %>" width="700" height="166">
+          <figcaption>Fig. <%= number(index + 1) %> · <%= escape(item["example"]) %></figcaption>
+        </figure>
+        <%= item["html"] %>
+      </article>
+    <% end %>
+  </main>
+</body>
+</html>

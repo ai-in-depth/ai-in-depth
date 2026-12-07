@@ -19,7 +19,8 @@ defmodule Mix.Tasks.Site.Serve do
           {~c"html", ~c"text/html"},
           {~c"svg", ~c"image/svg+xml"},
           {~c"js", ~c"text/javascript"},
-          {~c"css", ~c"text/css"}
+          {~c"css", ~c"text/css"},
+          {~c"pdf", ~c"application/pdf"}
         ]
       )
 

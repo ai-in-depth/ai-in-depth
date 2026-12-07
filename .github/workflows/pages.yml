@@ -40,6 +40,9 @@ jobs:
       - name: Install Node.js dependencies
         run: npm ci
 
+      - name: Install Chromium for PDF generation
+        run: npx playwright install --with-deps chromium
+
       - name: Build site
         run: mix site.build
         env:

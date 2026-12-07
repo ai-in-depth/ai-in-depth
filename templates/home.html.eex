@@ -2,7 +2,7 @@
   <header class="masthead">
     <h1><img src="masthead.svg" alt="AI in Depth" width="570" height="70"></h1>
     <p>An illustrated reference manual for understanding AI engineering.<br>From foundational models and the full software stack to tokenization and reliable systems.</p>
-    <nav aria-label="Guide navigation"><a href="chapters/index.html">Contents</a> · <a href="#experiments">Experiments</a> · <a href="downloads/ai-in-depth-mdx.zip" download>Download MDX</a></nav>
+    <nav aria-label="Guide navigation"><a href="chapters/index.html">Contents</a> · <a href="#experiments">Experiments</a> · <a href="downloads/ai-in-depth.pdf" download>Download the complete guide (PDF)</a> · <a href="downloads/ai-in-depth-mdx.zip" download>Download MDX</a></nav>
   </header>
   <hr>
   <figure class="cover-plate"><img src="attention-plate.svg" alt="An exploded schematic of an attention head. Compatibility scores become normalized weights, which mix the value vectors." width="820" height="640"></figure>

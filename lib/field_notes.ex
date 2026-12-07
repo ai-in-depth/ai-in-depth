@@ -20,6 +20,8 @@ defmodule FieldNotes do
 
   EEx.function_from_file(:defp, :contents, Path.join(@templates, "contents.html.eex"), [:chapters])
 
+  EEx.function_from_file(:defp, :book, Path.join(@templates, "book.html.eex"), [:chapters])
+
   defp parts do
     [
       {"Foundations",
@@ -99,6 +101,25 @@ defmodule FieldNotes do
         )
       )
     end
+
+    print_source = Path.join([output, "chapters", "print-book.html"])
+    File.write!(print_source, book(chapters))
+
+    {pdf_output, pdf_status} =
+      System.cmd(
+        "node",
+        [
+          "scripts/generate-pdf.mjs",
+          "dist/chapters/print-book.html",
+          "dist/downloads/ai-in-depth.pdf"
+        ],
+        cd: @root,
+        stderr_to_stdout: true
+      )
+
+    if pdf_status != 0, do: raise("PDF generation failed:\n" <> pdf_output)
+
+    File.rm!(print_source)
 
     output
   end

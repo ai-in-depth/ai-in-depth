@@ -31,5 +31,5 @@
       <% end %></div>
     </section>
   <% end %>
-  <p class="catalog-download"><a href="../downloads/ai-in-depth-mdx.zip" download>Download all chapters as MDX</a></p>
+  <p class="catalog-download"><a href="../downloads/ai-in-depth.pdf" download>Download the complete guide (PDF)</a> · <a href="../downloads/ai-in-depth-mdx.zip" download>Download all chapters as MDX</a></p>
 </main>
