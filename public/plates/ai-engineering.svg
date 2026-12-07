@@ -1,1 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166"><style>text{text-anchor:middle}.m{font:12px monospace;fill:#41475c}.v{font:23px Georgia,serif;fill:#2439a7}</style><g transform="translate(15 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">TEXT</text><text x="89" y="81" class="v">river bank</text><text x="89" y="107" class="m">split into pieces</text></g><g transform="translate(253 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">TOKEN IDS</text><text x="89" y="81" class="v">[ 41, 72 ]</text><text x="89" y="107" class="m">index a table</text></g><g transform="translate(491 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">EMBEDDINGS</text><text x="89" y="81" class="v">[ e₄₁, e₇₂ ]</text><text x="89" y="107" class="m">learned vectors</text></g><path d="M214 88h29m-6 -5 6 5 -6 5m215 -5h29m-6 -5 6 5 -6 5" stroke="#6174c1" fill="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166">
+  <title>From application code to a reliable AI product</title>
+  <desc>Application code shapes model input, a model API returns an answer, and product checks validate it without changing model weights.</desc>
+  <style>
+    text { text-anchor: middle; }
+    .label { font: 11px monospace; fill: #41475c; }
+    .value { font: 20px Georgia, serif; fill: #2439a7; }
+    .note { font: 10px monospace; fill: #626b83; }
+    .front { fill: #fafbff; stroke: #5264b9; }
+    .top { fill: #eef0fc; stroke: #5264b9; }
+    .side { fill: #d7dffb; stroke: #5264b9; }
+    .arrow { stroke: #6174c1; fill: none; }
+  </style>
+  <g transform="translate(12 18)">
+    <path d="M0 16l12 -8h176l-12 8Z" class="top"/>
+    <path d="M176 16l12 -8v88l-12 8Z" class="side"/>
+    <rect y="16" width="176" height="88" class="front"/>
+    <text x="88" y="39" class="label">APPLICATION CODE</text>
+    <text x="88" y="66" class="value">context + tools</text>
+    <text x="88" y="88" class="note">prompt · retrieval · policy</text>
+  </g>
+  <g transform="translate(252 18)">
+    <path d="M0 16l12 -8h176l-12 8Z" class="top"/>
+    <path d="M176 16l12 -8v88l-12 8Z" class="side"/>
+    <rect y="16" width="176" height="88" class="front"/>
+    <text x="88" y="39" class="label">MODEL API</text>
+    <text x="88" y="66" class="value">fixed weights</text>
+    <text x="88" y="88" class="note">input / output</text>
+  </g>
+  <g transform="translate(492 18)">
+    <path d="M0 16l12 -8h176l-12 8Z" class="top"/>
+    <path d="M176 16l12 -8v88l-12 8Z" class="side"/>
+    <rect y="16" width="176" height="88" class="front"/>
+    <text x="88" y="39" class="label">PRODUCT SYSTEM</text>
+    <text x="88" y="66" class="value">checked answer</text>
+    <text x="88" y="88" class="note">validate · deliver</text>
+  </g>
+  <path d="M205 78h34m-6 -5 6 5 -6 5m206 -5h34m-6 -5 6 5 -6 5" class="arrow"/>
+  <text x="350" y="151" class="note">CHANGE THE INPUTS AND CHECKS; KEEP THE WEIGHTS FIXED</text>
+</svg>

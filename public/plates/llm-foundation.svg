@@ -1,1 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166"><style>text{text-anchor:middle}.m{font:12px monospace;fill:#41475c}.v{font:23px Georgia,serif;fill:#2439a7}</style><g transform="translate(15 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">ONE TOKEN</text><text x="89" y="81" class="v">128 KiB</text><text x="89" y="107" class="m">keys + values</text></g><g transform="translate(253 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">4,096 TOKENS</text><text x="89" y="81" class="v">512 MiB</text><text x="89" y="107" class="m">one sequence</text></g><g transform="translate(491 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">EIGHT SEQUENCES</text><text x="89" y="81" class="v">4 GiB</text><text x="89" y="107" class="m">independent caches</text></g><path d="M214 88h29m-6 -5 6 5 -6 5m215 -5h29m-6 -5 6 5 -6 5" stroke="#6174c1" fill="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166">
+  <title>Inside a language model</title>
+  <desc>Token IDs become vectors, pass through repeated causal attention and MLP layers, then the language-model head scores the next token.</desc>
+  <style>
+    text { text-anchor: middle; }
+    .label { font: 11px monospace; fill: #41475c; }
+    .value { font: 19px Georgia, serif; fill: #2439a7; }
+    .note { font: 10px monospace; fill: #626b83; }
+    .front { fill: #fafbff; stroke: #5264b9; }
+    .top { fill: #eef0fc; stroke: #5264b9; }
+    .side { fill: #d7dffb; stroke: #5264b9; }
+    .arrow { stroke: #6174c1; fill: none; }
+  </style>
+  <g transform="translate(12 18)">
+    <path d="M0 16l12 -8h176l-12 8Z" class="top"/>
+    <path d="M176 16l12 -8v88l-12 8Z" class="side"/>
+    <rect y="16" width="176" height="88" class="front"/>
+    <text x="88" y="39" class="label">TOKEN IDS</text>
+    <text x="88" y="66" class="value">embeddings</text>
+    <text x="88" y="88" class="note">one vector per position</text>
+  </g>
+  <g transform="translate(252 18)">
+    <path d="M0 16l12 -8h176l-12 8Z" class="top"/>
+    <path d="M176 16l12 -8v88l-12 8Z" class="side"/>
+    <rect y="16" width="176" height="88" class="front"/>
+    <text x="88" y="39" class="label">TRANSFORMER x N</text>
+    <text x="88" y="66" class="value">attention + MLP</text>
+    <text x="88" y="88" class="note">causal context</text>
+  </g>
+  <g transform="translate(492 18)">
+    <path d="M0 16l12 -8h176l-12 8Z" class="top"/>
+    <path d="M176 16l12 -8v88l-12 8Z" class="side"/>
+    <rect y="16" width="176" height="88" class="front"/>
+    <text x="88" y="39" class="label">LANGUAGE-MODEL HEAD</text>
+    <text x="88" y="66" class="value">next-token scores</text>
+    <text x="88" y="88" class="note">over the vocabulary</text>
+  </g>
+  <path d="M205 78h34m-6 -5 6 5 -6 5m206 -5h34m-6 -5 6 5 -6 5" class="arrow"/>
+</svg>

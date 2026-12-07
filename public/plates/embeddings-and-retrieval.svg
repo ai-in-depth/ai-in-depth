@@ -1,1 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166"><style>text{text-anchor:middle}.m{font:12px monospace;fill:#41475c}.v{font:23px Georgia,serif;fill:#2439a7}</style><g transform="translate(15 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">EVIDENCE NEEDED</text><text x="89" y="81" class="v">A + B</text><text x="89" y="107" class="m">rule and exception</text></g><g transform="translate(253 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">TOP FIVE</text><text x="89" y="81" class="v">A · · · ·</text><text x="89" y="107" class="m">exception absent</text></g><g transform="translate(491 16)"><path d="M0 17l13 -9h178l-13 9Z" fill="#eef0fc" stroke="#5264b9"/><path d="M178 17l13 -9v113l-13 9Z" fill="#d7dffb" stroke="#5264b9"/><rect y="17" width="178" height="113" fill="#fafbff" stroke="#5264b9"/><text x="89" y="45" class="m">RECALL @ 5</text><text x="89" y="81" class="v">1 / 2</text><text x="89" y="107" class="m">one of two found</text></g><path d="M214 88h29m-6 -5 6 5 -6 5m215 -5h29m-6 -5 6 5 -6 5" stroke="#6174c1" fill="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166">
+  <title>From source documents to retrieved context</title>
+  <desc>Documents are split into chunks, embedded as vectors, searched in an index, and returned as ranked context.</desc>
+  <style>
+    text { text-anchor: middle; }
+    .label { font: 10px monospace; fill: #41475c; }
+    .value { font: 17px Georgia, serif; fill: #2439a7; }
+    .note { font: 9px monospace; fill: #626b83; }
+    .front { fill: #fafbff; stroke: #5264b9; }
+    .top { fill: #eef0fc; stroke: #5264b9; }
+    .side { fill: #d7dffb; stroke: #5264b9; }
+    .arrow { stroke: #6174c1; fill: none; }
+  </style>
+  <g transform="translate(10 18)">
+    <path d="M0 16l10 -8h132l-10 8Z" class="top"/>
+    <path d="M132 16l10 -8v88l-10 8Z" class="side"/>
+    <rect y="16" width="132" height="88" class="front"/>
+    <text x="66" y="39" class="label">DOCUMENTS</text>
+    <text x="66" y="66" class="value">chunks</text>
+    <text x="66" y="88" class="note">text + metadata</text>
+  </g>
+  <g transform="translate(190 18)">
+    <path d="M0 16l10 -8h132l-10 8Z" class="top"/>
+    <path d="M132 16l10 -8v88l-10 8Z" class="side"/>
+    <rect y="16" width="132" height="88" class="front"/>
+    <text x="66" y="39" class="label">EMBEDDING</text>
+    <text x="66" y="66" class="value">vectors</text>
+    <text x="66" y="88" class="note">one per chunk</text>
+  </g>
+  <g transform="translate(370 18)">
+    <path d="M0 16l10 -8h132l-10 8Z" class="top"/>
+    <path d="M132 16l10 -8v88l-10 8Z" class="side"/>
+    <rect y="16" width="132" height="88" class="front"/>
+    <text x="66" y="39" class="label">VECTOR INDEX</text>
+    <text x="66" y="66" class="value">nearest</text>
+    <text x="66" y="88" class="note">similarity search</text>
+  </g>
+  <g transform="translate(550 18)">
+    <path d="M0 16l10 -8h132l-10 8Z" class="top"/>
+    <path d="M132 16l10 -8v88l-10 8Z" class="side"/>
+    <rect y="16" width="132" height="88" class="front"/>
+    <text x="66" y="39" class="label">RETRIEVAL</text>
+    <text x="66" y="66" class="value">top evidence</text>
+    <text x="66" y="88" class="note">ranked context</text>
+  </g>
+  <path d="M154 78h28m-6 -5 6 5 -6 5m152 -5h28m-6 -5 6 5 -6 5m152 -5h28m-6 -5 6 5 -6 5" class="arrow"/>
+</svg>

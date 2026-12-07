@@ -99,3 +99,14 @@ footer p:first-child { margin: 0 0 3rem; }
   .chapter-plate { margin-inline: -12px; }
 }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior: auto; } }
+
+.masthead h1 img { max-width: 570px; }
+.masthead > p { max-width: 64ch; }
+.catalog .preview .paper-mini { transition: transform .18s ease, box-shadow .18s ease; }
+.catalog .preview:is(:hover,:focus-visible) .paper-mini {
+  transform: translate(-2px,-2px);
+  box-shadow: 4px 4px 0 #e7e8f0;
+}
+@media(prefers-reduced-motion:reduce) {
+  .catalog .preview .paper-mini { transition: none; }
+}
