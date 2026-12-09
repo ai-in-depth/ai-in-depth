@@ -1,6 +1,6 @@
 # AI in Depth
 
-Nine editable MDX chapters and three numerical experiments, published as a static guide. The complete project uses Elixir 1.18+, OTP 27+ and Node.js 22+. Run `npm ci` and `npx playwright install chromium` first, then `mix site.serve` for the local preview or `mix site.build` for files in `dist/`. Each build generates the complete guide PDF at `dist/downloads/ai-in-depth.pdf`. Restart the preview after editing. You can open `dist/index.html` offline without installing anything.
+An illustrated static guide with editable MDX chapters, interactive experiments, and downloadable Jupyter notebooks. The complete project uses Elixir 1.18+, OTP 27+ and Node.js 22+. Run `npm ci` and `npx playwright install chromium` first, then `mix site.serve` for the local preview or `mix site.build` for files in `dist/`. Each build generates the complete guide PDF at `dist/downloads/ai-in-depth.pdf`. Restart the preview after editing. You can open `dist/index.html` offline without installing anything.
 
 ## Editing MDX
 

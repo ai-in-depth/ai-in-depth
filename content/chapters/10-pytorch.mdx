@@ -1,0 +1,85 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "pytorch",
+  "title": "PyTorch fundamentals",
+  "question": "How does a batch of data become an update to a model's weights?",
+  "track": "Training → tensors → gradients",
+  "diagram": "A batch passes through the model to produce predictions. The loss compares predictions with targets, backward computes gradients, and the optimizer updates the weights.",
+  "example": "Follow one training batch from inputs to a parameter update"
+}
+
+PyTorch connects the tensor operations you write in Python to the gradients that train a model. This chapter fits a line to synthetic data so you can inspect each part of the training loop without downloading a dataset or using a GPU.
+
+## Tensors, shapes, and devices
+
+A tensor stores values along one or more axes. A batch with eight examples and one feature per example has shape `(8, 1)`. The first axis indexes examples and the last axis holds features. `nn.Linear(1, 1)` expects one feature and returns one prediction per example, keeping the output shape at `(8, 1)`.
+
+A tensor’s `dtype` controls how its values are represented. Here the features, targets, and model parameters use `torch.float32`. Its `device` controls where it resides. Keep the model and inputs on the same device, such as CPU. When a loss looks wrong, compare prediction and target shapes as well. Pairing `(8, 1)` predictions with `(8,)` targets can broadcast to `(8, 8)` and compare each prediction with every target.
+
+## How autograd finds gradients
+
+PyTorch records differentiable operations involving trainable parameters during the forward pass. An `nn.Linear` layer registers a weight and bias, both trainable by default. The loss reduces the prediction errors to one scalar. Calling `loss.backward()` follows the recorded operations in reverse and uses the chain rule to compute the gradient of the loss with respect to each trainable parameter.
+
+The gradients accumulate in each parameter’s `.grad` field. Clear them with `optimizer.zero_grad()` before each batch if each batch should produce its own update. `optimizer.step()` then reads the new gradients and updates the parameters. The learning rate scales the update for the plain stochastic gradient descent used here.
+
+<WorkedExample title="Calculate one weight update" formula="dL/dw = 2 × (prediction − target) × input">
+
+Take one input of 2, a target of 3, a weight of 0.5, and a bias of 0. The model predicts 1, giving squared error `(1 − 3)² = 4`. The weight gradient is `2 × (1 − 3) × 2 = −8`. With a learning rate of 0.1, the next weight is `0.5 − 0.1 × (−8) = 1.3`. The bias also receives its own gradient of −4 and moves to 0.4 in the same step.
+
+</WorkedExample>
+
+## Train a model on CPU
+
+With PyTorch installed, run this block in Python or a notebook. `TensorDataset` keeps each feature aligned with its target. `DataLoader` groups those pairs into batches, as in the [tokenization chapter’s training windows](tokenizer.html#06-from-token-ids-to-training-batches-sliding-window).
+
+```python
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+
+torch.manual_seed(7)
+device = torch.device("cpu")
+features = torch.linspace(-1, 1, 32, dtype=torch.float32, device=device).unsqueeze(1)
+targets = 3 * features + 2
+batches = DataLoader(TensorDataset(features, targets), batch_size=8, shuffle=True)
+
+model = nn.Linear(1, 1, device=device, dtype=torch.float32)
+loss_fn = nn.MSELoss()
+optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
+
+model.train()
+for epoch in range(50):
+    for inputs, expected in batches:
+        optimizer.zero_grad()
+        predictions = model(inputs)
+        loss = loss_fn(predictions, expected)
+        loss.backward()
+        optimizer.step()
+
+model.eval()
+with torch.inference_mode():
+    sample = torch.tensor([[0.5]], device=device, dtype=torch.float32)
+    print(f"Prediction: {model(sample).item():.3f}")  # About 3.500
+```
+
+The data follows `y = 3x + 2`, so a prediction close to 3.5 at `x = 0.5` checks that the loop learned the expected relationship. For a real task, measure performance on a held-out dataset that represents the cases the model will see.
+
+## Switch from training to inference
+
+`model.train()` and `model.eval()` control layers that behave differently in training and evaluation. Dropout, for example, randomly zeroes activations during training and passes them through during evaluation. `torch.inference_mode()` separately disables autograd recording for the enclosed computation. Use both evaluation mode and inference mode for prediction, then call `model.train()` again before resuming training.
+
+<SelfCheck question="What changes if you omit optimizer.zero_grad() from this loop?">
+
+Each backward pass adds its gradients to those already stored. The optimizer then updates using contributions from earlier batches as well as the current batch. Deliberate gradient accumulation waits to take an optimizer step and usually scales the loss to match the intended effective batch size.
+
+</SelfCheck>
+
+## Glossary
+
+- **Tensor.** An array with a shape, data type, and device.
+- **Gradient.** The derivative that measures how changing a parameter locally changes the loss.
+- **Batch.** The examples processed together in one forward pass.
+- **Epoch.** One pass through the training dataset.
+
+<p className="source"><span className="eyebrow">PyTorch documentation</span><a href="https://pytorch.org/get-started/locally/">Installation</a> · <a href="https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html">Quickstart</a> · <a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">Optimizing model parameters</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad_mode.inference_mode.html">Inference mode</a></p>

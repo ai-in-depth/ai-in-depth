@@ -1,4 +1,9 @@
 <% repository = "https://github.com/ai-in-depth/ai-in-depth.github.io" %>
+<% {pytorch_chapters, foundation_chapters} = Enum.split_with(chapters, &(&1["slug"] == "pytorch")) %>
+<% groups = [
+  {"foundations-contents", hd(parts()), foundation_chapters},
+  {"pytorch-contents", {"PyTorch", nil}, pytorch_chapters}
+] %>
 <main class="wrap cover" id="main">
   <header class="masthead">
     <h1><img src="masthead.svg" alt="AI in Depth" width="570" height="70"></h1>
@@ -6,6 +11,7 @@
     <div class="masthead-actions">
       <nav aria-label="Guide navigation">
         <a href="chapters/index.html">Contents</a>
+        <%= if pytorch_chapters != [] do %><a href="#pytorch-contents">PyTorch</a><% end %>
         <a href="#experiments">Experiments</a>
         <a href="#notebooks">Notebooks</a>
         <a href="downloads/ai-in-depth.pdf" download>Download the complete guide (PDF)</a>
@@ -29,11 +35,14 @@
     <h2><a class="heading-link" href="chapters/index.html">Table of contents.</a></h2>
     <p><a href="chapters/index.html">Browse the illustrated index</a></p>
     <div class="index">
-      <%= for {{part, subtitle}, group} <- Enum.zip([{"Foundations","AI engineering, the stack, tokenization and retrieval"}], [Enum.with_index(chapters, 1)]) do %>
-        <section class="part" style="grid-column: 1 / -1;"><h3><%= part %></h3><p><%= subtitle %></p>
-        <ol start="<%= elem(hd(group), 1) %>"><%= for {item, _index} <- group do %>
-          <li><a href="chapters/<%= item["slug"] %>.html"><span><%= escape(item["title"]) %></span><i></i><small><%= item["words"] %> words</small></a></li>
-        <% end %></ol></section>
+      <%= for {id, {part, subtitle}, group} <- groups, group != [] do %>
+        <section id="<%= id %>" class="part" style="grid-column: 1 / -1;" aria-labelledby="<%= id %>-title">
+          <h3 id="<%= id %>-title"><%= part %></h3>
+          <%= if subtitle do %><p><%= subtitle %></p><% end %>
+          <ol role="list"><%= for item <- group do %>
+            <li><a href="chapters/<%= item["slug"] %>.html"><span><%= escape(item["title"]) %></span><i aria-hidden="true"></i><small><%= item["words"] %> words</small></a></li>
+          <% end %></ol>
+        </section>
       <% end %>
     </div>
   </section>

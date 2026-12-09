@@ -28,7 +28,7 @@ defmodule FieldNotes do
   defp parts do
     [
       {"Foundations",
-       "Learn what AI engineering is, trace a request through the full stack, see how tokenizers turn text into numbers, and explore embeddings and retrieval."}
+       "Explore the AI engineering stack, tokenization, retrieval, and evaluation."}
     ]
   end
 
