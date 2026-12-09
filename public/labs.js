@@ -2043,10 +2043,11 @@ if (lab) {
   });
 
   // 22. Read-Only .ipynb Codeblock Viewer + Jupyter Notebook Link
-  document.querySelectorAll('[data-notebook]').forEach(async root => {
+  async function renderNotebook(root) {
     const src = root.getAttribute('data-notebook');
     if (!src) return;
 
+    const embedded = root.querySelector('template[data-notebook-content]');
     const panel = document.createElement('div');
     panel.style.cssText = 'border:1px solid #8885;border-radius:10px;padding:1rem;margin:1.5rem 0;';
 
@@ -2063,7 +2064,8 @@ if (lab) {
     openLink.textContent = 'Open / Download .ipynb ↗';
     openLink.style.cssText = 'font-family:var(--mono,monospace);font-size:12px;text-decoration:none;border:1px solid #7699b7;background:#7699b71c;padding:4px 10px;border-radius:5px;';
 
-    topBar.append(title, openLink);
+    topBar.append(title);
+    if (!embedded) topBar.append(openLink);
     const cellsWrap = document.createElement('div');
     cellsWrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
     panel.append(topBar, cellsWrap);
@@ -2071,10 +2073,16 @@ if (lab) {
 
     let nb;
     try {
-      const res = await fetch(src);
-      nb = await res.json();
-    } catch (err) {
-      title.textContent = `Could not load notebook (${err.message})`;
+      if (embedded) {
+        nb = JSON.parse(embedded.content.textContent);
+      } else {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error('Notebook request failed');
+        nb = await res.json();
+      }
+      if (!Array.isArray(nb?.cells)) throw new Error('Missing notebook cells');
+    } catch {
+      title.textContent = 'Preview unavailable. Download the notebook to view it.';
       return;
     }
 
@@ -2083,10 +2091,17 @@ if (lab) {
       const text = Array.isArray(cell.source) ? cell.source.join('') : (cell.source || '');
       if (cell.cell_type === 'markdown') {
         const md = document.createElement('div');
-        md.style.cssText = 'font-size:.93rem;line-height:1.45;padding:4px 2px;';
-        const firstLine = text.split('\n')[0].replace(/^#+\s*/, '');
-        const rest = text.split('\n').slice(1).join(' ').trim();
-        md.innerHTML = `<strong>${firstLine}</strong>${rest ? `<div style="opacity:.78;font-size:.86rem;margin-top:2px;">${rest}</div>` : ''}`;
+        md.style.cssText = 'font-size:.93rem;line-height:1.45;padding:4px 2px;overflow-wrap:anywhere;';
+        const [firstLine, ...rest] = text.trim().split('\n');
+        const heading = document.createElement('strong');
+        heading.textContent = firstLine.replace(/^#+\s*/, '');
+        md.append(heading);
+        if (rest.length) {
+          const prose = document.createElement('div');
+          prose.style.cssText = 'opacity:.78;font-size:.86rem;margin-top:2px;white-space:pre-line;';
+          prose.textContent = rest.join('\n').trim();
+          md.append(prose);
+        }
         cellsWrap.appendChild(md);
         return;
       }
@@ -2126,6 +2141,21 @@ if (lab) {
       box.append(hdr, pre);
       cellsWrap.appendChild(box);
     });
+  }
+
+  document.querySelectorAll('[data-notebook]').forEach(root => {
+    const disclosure = root.closest('details');
+    if (!disclosure || disclosure.open) {
+      renderNotebook(root);
+      return;
+    }
+
+    function previewOnOpen() {
+      if (!disclosure.open) return;
+      disclosure.removeEventListener('toggle', previewOnOpen);
+      renderNotebook(root);
+    }
+    disclosure.addEventListener('toggle', previewOnOpen);
   });
 
   // 23. Chapter 04: D3.js Three Rulers (Q=[1,0], A=[2,0], B=[1,1])

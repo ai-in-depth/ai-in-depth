@@ -10,7 +10,10 @@ defmodule FieldNotes do
     :canonical_url
   ])
 
-  EEx.function_from_file(:defp, :home, Path.join(@templates, "home.html.eex"), [:chapters])
+  EEx.function_from_file(:defp, :home, Path.join(@templates, "home.html.eex"), [
+    :chapters,
+    :notebooks
+  ])
 
   EEx.function_from_file(:defp, :chapter, Path.join(@templates, "chapter.html.eex"), [
     :item,
@@ -36,6 +39,18 @@ defmodule FieldNotes do
       do: raise("MDX compilation failed. Install the locked dependencies with npm ci.")
 
     chapters = JSON.decode!(rendered)
+    workshop = Path.join(@root, "content/workshop")
+
+    notebooks =
+      for {filename, title, description} <- [
+            {"tokenizer.ipynb", "Tokenizer & DataLoader Lab",
+             "Build a byte-pair tokenizer and turn token IDs into sliding-window training batches."},
+            {"vector-database.ipynb", "Vector Database & Retrieval Lab",
+             "Build a small vector index with metadata filters and compare dense and hybrid retrieval."}
+          ] do
+        {filename, title, description, File.read!(Path.join(workshop, filename))}
+      end
+
     base_url = System.get_env("BASE_URL", "")
     output = Path.join(@root, "dist")
     File.mkdir_p!(Path.join(output, "chapters"))
@@ -43,7 +58,7 @@ defmodule FieldNotes do
     downloads = Path.join(output, "downloads")
     File.mkdir_p!(downloads)
     File.cp_r!(Path.join(@root, "content/chapters"), Path.join(downloads, "chapters"))
-    File.cp_r!(Path.join(@root, "content/workshop"), Path.join(downloads, "workshop"))
+    File.cp_r!(workshop, Path.join(downloads, "workshop"))
 
     sources = for item <- chapters, do: "content/chapters/" <> item["filename"]
 
@@ -70,7 +85,7 @@ defmodule FieldNotes do
       layout(
         "AI in Depth",
         "An illustrated field guide to modern AI systems.",
-        home(chapters),
+        home(chapters, notebooks),
         "",
         canonical_url(base_url, "")
       )

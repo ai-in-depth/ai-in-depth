@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck } from '../components.mjs'
+import { ResearchPaper, WorkedExample, SelfCheck } from '../components.mjs'
 
 export const meta = {
   "slug": "evaluation",
@@ -23,6 +23,14 @@ Use a development set for prompt and model selection. Lock a final evaluation se
 
 Break results down by meaningful slices such as language, evidence availability and question type. Report uncertainty for small slices. Pair accuracy with latency and cost at the same workload. An average gain can coexist with a regression on a mandatory constraint; predefining the decision rule keeps the interpretation stable after the results arrive.
 
+<ResearchPaper arxivId="2211.09110" title="Holistic Evaluation of Language Models" citation="Liang et al., 2022">
+
+Liang and colleagues built **HELM** to compare language models across a matrix of tasks and measurements. They evaluated 30 models across 42 scenarios and controlled how models were prompted so their scores could be compared on shared tasks. Alongside accuracy, they measured properties such as calibration, robustness, fairness and efficiency wherever the scenario supported them.
+
+On NarrativeQA, TNLG v2 scored 72.6% on the original inputs and 38.9% under HELM’s robustness perturbations. A deployment review can apply the same idea by measuring performance on ordinary inputs and on variations users are likely to produce, then keeping the two results visible. HELM’s results depend on its scenarios and prompting setup, so a release decision still needs evidence from the application’s own workload.
+
+</ResearchPaper>
+
 <WorkedExample title={"Decide what an average hides"} formula={"paired change = (new wins − new losses) / evaluated examples"}>
 
 Across 200 cases, the candidate fixes 18 baseline errors and breaks 8 previously correct answers. The paired gain is 10/200 = 5 percentage points. If six regressions occur in a 12-case slice where only one case improves, that slice loses 5/12 despite the overall gain. Inspect those prompts and collect more examples before drawing a population-level conclusion.
@@ -39,5 +47,3 @@ Both systems see the same mix of difficult and easy cases. Resampling complete p
 
 - **Paired comparison.** An evaluation in which both systems are tested on the same cases.
 - **Evaluation slice.** A subset of cases sharing a property that matters for the decision.
-
-<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2211.09110">Holistic Evaluation of Language Models · Liang et al. ↗</a></p>

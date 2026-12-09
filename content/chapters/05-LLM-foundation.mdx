@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck, Experiment } from '../components.mjs'
+import { WorkedExample, SelfCheck, Experiment, ResearchPaper } from '../components.mjs'
 
 export const meta = {
   "slug": "llm-foundation",
@@ -25,6 +25,14 @@ In a Transformer, every token embedding produces three learned projections: **Qu
 Click any token below in **D3.js** to inspect its causal attention weights over preceding tokens.
 
 <div data-ai-widget="ch5-attn-d3"></div>
+
+<ResearchPaper arxivId="1706.03762" title="Attention Is All You Need" citation="Vaswani et al., 2017">
+
+The original Transformer was an encoder–decoder for translation. The encoder let each source token attend across the input sentence. The decoder masked later target positions and used cross-attention to read the encoder’s output. Multi-head attention let the model compute several different weightings of the same sequence. Positional encodings supplied information about token order.
+
+With the correct target sequence available during training, the decoder could calculate each position’s attention in parallel while the mask blocked access to later target tokens. At generation time, each newly predicted token still feeds the next step. The attention lab above isolates the masked self-attention part, which is also central to decoder-only language models.
+
+</ResearchPaper>
 
 ## 03 — Orbit a 3D Transformer Architecture
 
@@ -53,7 +61,15 @@ Adjust **Temperature** and **Top-K** below in **D3.js** to see how decoding para
 | **SFT (Supervised Fine-Tuning)** | Next-token loss on curated dialogues | Thousands–millions of `(prompt, ideal_response)` pairs | **Instruct model** (follows directions and formats) |
 | **Alignment (RLHF / DPO)** | Maximize human preference margin | `(prompt, chosen, rejected)` preference pairs | **Aligned assistant** (helpful, concise, refuses unsafe requests) |
 
-Under **Chinchilla scaling laws**, compute-optimal pre-training balances model size (`N` parameters) and training tokens (`D ≈ 20 × N`). Smaller models trained on *more* tokens (like `Llama 3 8B` on 15T tokens) are cheaper to serve at inference time.
+**Chinchilla scaling laws** describe a tradeoff between model size and training tokens at a fixed pre-training compute budget.
+
+<ResearchPaper arxivId="2203.15556" title="Training Compute-Optimal Large Language Models" citation="Hoffmann et al., 2022">
+
+The authors trained hundreds of models while varying parameter count and training tokens. Across the budgets they studied, their fitted compute-optimal allocation scaled those two quantities at roughly the same rate. They tested that estimate with Chinchilla, a 70-billion-parameter model trained on about 1.4 trillion tokens. Chinchilla used roughly the same training compute as the 280-billion-parameter Gopher and scored better on a range of downstream tasks.
+
+The often-cited ratio of 20 tokens per parameter comes from Chinchilla’s training run. It gives a reference point for dividing a fixed training budget. A serving-heavy product may accept more up-front training to use a smaller model per request, so its budget calculation also includes inference cost.
+
+</ResearchPaper>
 
 ## 06 — Prefill, Decode & the KV Cache
 
@@ -73,6 +89,14 @@ Hold 32 layers, 8 KV heads, head width 128, and two-byte elements fixed. Each ne
 
 </Experiment>
 
+<ResearchPaper arxivId="2309.06180" title="Efficient Memory Management for Large Language Model Serving with PagedAttention" citation="Kwon et al., 2023">
+
+The cache calculation above gives the bytes occupied by a sequence’s key and value vectors. A server that reserves one contiguous block per request can also lose capacity to unused reservations and fragmentation. PagedAttention divides the cache into fixed-size blocks. A block table lets the attention kernel find each logical block in physical GPU memory, and the server allocates more blocks as the sequence grows.
+
+In the paper’s benchmarks, the resulting vLLM system handled about two to four times the throughput of the compared serving systems at similar latency. The mechanism reduces wasted allocation and permits some sharing. The per-token size in the worked example still follows from the model architecture and cache precision.
+
+</ResearchPaper>
+
 <SelfCheck question={"What happens if context length doubles while the number of KV heads halves?"}>
 
 The logical KV cache size stays constant when every other factor is fixed, though attention compute and model quality can still change.
@@ -84,5 +108,3 @@ The logical KV cache size stays constant when every other factor is fixed, thoug
 - **Autoregressive generation.** Predicting one token at a time and feeding each generated token back as input for the next step.
 - **Logits.** Raw, unnormalized scores output by the final linear layer before softmax converts them into probabilities.
 - **Grouped-Query Attention (GQA).** Sharing each Key/Value head across multiple Query heads to shrink KV cache memory without hurting quality.
-
-<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need · Vaswani et al. ↗</a> · <a href="https://arxiv.org/abs/2309.06180">PagedAttention · Kwon et al. ↗</a></p>

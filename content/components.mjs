@@ -13,6 +13,22 @@ export function SelfCheck({question, children}) {
     element("details", null, element("summary", null, "Reveal the explanation"), children));
 }
 
+export function ResearchPaper({arxivId, title, citation, children}) {
+  return element("aside", {className: "paper-note", "aria-label": title},
+    element("h3", null, title),
+    element("p", {className: "paper-citation"}, citation),
+    children,
+    element("div", {className: "paper-links"},
+      element("a", {
+        href: `https://arxiv.org/abs/${arxivId}`,
+        "aria-label": `Read the paper: ${title}`
+      }, "Read the paper"),
+      element("a", {
+        href: `https://www.arxivisual.org/abs/${arxivId}`,
+        "aria-label": `Open in arXivisual: ${title}`
+      }, "Open in arXivisual")));
+}
+
 export function Experiment({kind, title, label, min, max, step, initial, children}) {
   return element("section", {className: "lab", id: "lab", "data-lab": kind},
     eyebrow("Interactive experiment"), heading(title), children,

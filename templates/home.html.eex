@@ -1,8 +1,19 @@
+<% repository = "https://github.com/ai-in-depth/ai-in-depth.github.io" %>
 <main class="wrap cover" id="main">
   <header class="masthead">
     <h1><img src="masthead.svg" alt="AI in Depth" width="570" height="70"></h1>
     <p>An illustrated reference manual for understanding AI engineering.<br>From foundational models and the full software stack to tokenization and reliable systems.</p>
-    <nav aria-label="Guide navigation"><a href="chapters/index.html">Contents</a> · <a href="#experiments">Experiments</a> · <a href="downloads/ai-in-depth.pdf" download>Download the complete guide (PDF)</a> · <a href="downloads/ai-in-depth-mdx.zip" download>Download MDX</a></nav>
+    <div class="masthead-actions">
+      <nav aria-label="Guide navigation">
+        <a href="chapters/index.html">Contents</a>
+        <a href="#experiments">Experiments</a>
+        <a href="#notebooks">Notebooks</a>
+        <a href="downloads/ai-in-depth.pdf" download>Download the complete guide (PDF)</a>
+        <a href="downloads/ai-in-depth-mdx.zip" download>Download MDX</a>
+        <a href="#contribute">Contribute</a>
+      </nav>
+      <a class="github-star" href="<%= repository %>"><span aria-hidden="true">☆</span> Star on GitHub</a>
+    </div>
   </header>
   <hr>
   <figure class="cover-plate"><img src="attention-plate.svg" alt="An exploded schematic of an attention head. Compatibility scores become normalized weights, which mix the value vectors." width="820" height="640"></figure>
@@ -10,7 +21,7 @@
     <div><p>A language model on its own is just a mathematical function. Turning it into a product people can rely on requires context, tools, validation, and systems engineering.</p>
     <p>Start with <a href="chapters/ai-engineering.html">what AI engineering is</a>, trace a request through <a href="chapters/attention.html">the AI engineering stack</a>, and inspect how <a href="chapters/tokenizer.html">tokenizers turn text into numbers</a>.</p></div>
     <div><p>Knowing how a model produces an answer raises another question: how do we know the answer is any good? Later chapters trace retrieval, interpretability, and evaluation.</p>
-    <p>Each chapter includes worked calculations and interactive 3D, D3.js, and Python notebook labs you can experiment with yourself.</p></div>
+    <p>The guide includes worked calculations, interactive browser experiments, and downloadable Python notebooks.</p></div>
   </div>
   <div class="divider"><span>AI in Depth</span></div>
   <figure class="landscape"><img src="landscape.svg" width="600" height="354" alt="A probability surface with two peaks."><figcaption>FIG. 02 · Probability landscape. Height shows density. Volume over a region gives its probability.</figcaption></figure>
@@ -27,8 +38,53 @@
     </div>
   </section>
   <section id="experiments"><h2>Experiments.</h2>
-    <div class="experiments"><%= for {slug, title, hint} <- [{"ai-engineering", "Orbit 3D network & stack", "Rotate a 3D neural network, pulse signals, and inspect layers."}, {"attention", "Walk the AI engineering stack", "Trace a request across 8 layers and budget model memory."}, {"tokenizer", "Tiktokenizer & BPE merge tree", "Split text across encodings and orbit 3D embeddings."}, {"inference", "Budget the KV cache", "Grow the context and measure the memory cost."}, {"diffusion", "Add noise to a signal", "Inspect the signal and noise terms separately."}] do %>
-      <a href="chapters/<%= slug %>.html#main"><span><%= title %></span><span><%= hint %></span></a>
+    <div class="experiments"><%= for {slug, anchor, title, hint} <- [
+      {"ai-engineering", "03-inside-a-model", "Orbit a 3D neural network", "Rotate the network and watch a signal pass through its layers."},
+      {"attention", "02-follow-one-request", "Walk the AI engineering stack", "Trace a request through the stack from input to response."},
+      {"tokenizer", "02-explore-tokenization-like-tiktokenizer", "Explore tokenization", "Compare how different encodings split the same text."},
+      {"llm-foundation", "lab", "Budget the KV cache", "Grow the context and measure the memory cost."},
+      {"diffusion", "lab", "Add noise to a signal", "Inspect the signal and noise terms separately."}
+    ] do %>
+      <a href="chapters/<%= slug %>.html#<%= anchor %>"><span><%= title %></span><span><%= hint %></span></a>
     <% end %></div>
+  </section>
+  <section class="notebooks" id="notebooks" aria-labelledby="notebooks-title">
+    <h2 id="notebooks-title">Jupyter notebooks</h2>
+    <p>Preview the Python code here, or download a notebook to run it in Jupyter.</p>
+    <%= for {filename, title, description, source} <- notebooks do %>
+    <article class="notebook">
+      <div class="notebook-heading">
+        <div>
+          <h3><%= escape(title) %></h3>
+          <p><%= escape(description) %></p>
+        </div>
+        <a href="downloads/workshop/<%= filename %>" download aria-label="Download <%= filename %>">Download .ipynb</a>
+      </div>
+      <details class="notebook-preview">
+        <summary>Preview <%= filename %></summary>
+        <div data-notebook="downloads/workshop/<%= filename %>">
+          <template data-notebook-content><%= escape(source) %></template>
+          <noscript><p>Enable JavaScript to preview the code here, or use the download link above.</p></noscript>
+        </div>
+      </details>
+    </article>
+    <% end %>
+  </section>
+  <section class="contribute" id="contribute" aria-labelledby="contribute-title">
+    <h2 id="contribute-title">How to contribute</h2>
+    <div class="contribute-options">
+      <div>
+        <h3>Report a problem</h3>
+        <p>Found an error, an unclear explanation, or a broken experiment? <a href="<%= repository %>/issues">Browse or open an issue</a>. Include the chapter or experiment link and what you expected to see.</p>
+      </div>
+      <div>
+        <h3>Propose a change</h3>
+        <ol>
+          <li><a href="<%= repository %>/fork">Fork the repository</a> and clone your fork.</li>
+          <li>Edit the chapter in <code>content/chapters/</code>. Follow the <a href="<%= repository %>#readme">README setup</a>, then run <code>mix site.serve</code> to preview it.</li>
+          <li>Push your branch and open a pull request into <code>main</code>. Summarize what changed and how you checked it.</li>
+        </ol>
+      </div>
+    </div>
   </section>
 </main>

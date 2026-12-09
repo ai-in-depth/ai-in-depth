@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck } from '../components.mjs'
+import { WorkedExample, SelfCheck, ResearchPaper } from '../components.mjs'
 
 export const meta = {
   "slug": "embeddings-and-retrieval",
@@ -55,6 +55,14 @@ At scale (millions of chunks), exact brute-force search (`O(N · d)`) is too slo
 - **HNSW (Hierarchical Navigable Small World):** A multi-layer proximity graph that jumps across coarse highways at top layers and refines locally at the bottom layer.
 - **IVF + PQ (Inverted File + Product Quantization):** Clusters vectors into Voronoi cells and compresses sub-vectors to fit large indexes in RAM.
 
+<ResearchPaper arxivId="2004.04906" title="Dense Passage Retrieval for Open-Domain Question Answering" citation="Karpukhin et al., 2020">
+
+Dense Passage Retrieval trains two encoders, one for questions and one for passages. Training raises the dot-product score for answer-bearing passages relative to negatives, including keyword matches that lack the answer. Independent encoding lets the system store passage vectors ahead of time and rank them against a query vector at search time.
+
+On Natural Questions, the fraction of queries with an answer in the top 20 passages rose from 59.1% with BM25 to 78.4% with the single-dataset dense retriever. BM25 still scored higher on SQuAD in that comparison. The results show why it's worth evaluating both approaches on your own corpus before choosing a retriever.
+
+</ResearchPaper>
+
 ## 05 — Hybrid retrieval & cross-encoder reranking
 
 Dense embeddings excel at **paraphrases and concepts**, but they often blur exact identifiers like part numbers (`RJ-200`), error codes (`ERR_409`), or SKUs. Production RAG systems combine **BM25 lexical search** with **dense vector search** using **Reciprocal Rank Fusion (RRF)**:
@@ -109,6 +117,14 @@ Browse the complete Python implementation from [vector-database.ipynb](../downlo
 <div data-notebook="../downloads/workshop/vector-database.ipynb"></div>
 
 ## 09 — Project 1: Local RAG with Milvus, Attu & Docker Model Runner
+
+<ResearchPaper arxivId="2005.11401" title="Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" citation="Lewis et al., 2020">
+
+The researchers paired a BART text generator with a dense index of Wikipedia passages. They fine-tuned the query encoder and generator together while keeping the passage index fixed. RAG-Sequence scores each complete answer against one passage at a time. RAG-Token lets different passages from the same candidate set contribute to each token's probability.
+
+The models improved results on several knowledge-intensive benchmarks, including three open-domain question answering tasks. The local project below uses the same broad idea of supplying external evidence during generation. It passes the retrieved passages into a chat model's prompt, so you can inspect the evidence independently of the answer.
+
+</ResearchPaper>
 
 For a full containerized setup, see `project-1/` in this repository. It wires together a local vector database, web UI, and GPU-accelerated inference engine:
 
@@ -233,4 +249,4 @@ Dense embeddings capture semantic paraphrases (such as *"orange light"* matching
 - **Cross-encoder (reranker).** A model that encodes `(query, document)` together with full attention to produce a high-precision relevance score for top candidates.
 - **Reciprocal Rank Fusion (RRF).** A parameter-light formula combining rankings from multiple retrievers (such as BM25 and dense vectors) without needing score calibration.
 
-<p className="source"><span className="eyebrow">Primary reading &amp; bootcamp</span><a href="https://towhee.io">Towhee Embedding Pipelines ↗</a> · <a href="https://github.com/zilliztech/deep-searcher/tree/master">Deep-Searcher (Private Data) ↗</a> · <a href="https://milvus.io/bootcamp">Milvus Bootcamp Projects ↗</a> · <a href="https://arxiv.org/abs/2004.04906">Dense Passage Retrieval · Karpukhin et al. ↗</a> · <a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation · Lewis et al. ↗</a></p>
+<p className="source"><span className="eyebrow">Primary reading &amp; bootcamp</span><a href="https://towhee.io">Towhee Embedding Pipelines ↗</a> · <a href="https://github.com/zilliztech/deep-searcher/tree/master">Deep-Searcher (Private Data) ↗</a> · <a href="https://milvus.io/bootcamp">Milvus Bootcamp Projects ↗</a></p>

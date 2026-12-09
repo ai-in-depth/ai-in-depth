@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck } from '../components.mjs'
+import { ResearchPaper, WorkedExample, SelfCheck } from '../components.mjs'
 
 export const meta = {
   "slug": "interpretability",
@@ -23,6 +23,14 @@ Run the corrupted prompt but replace a selected activation with its counterpart 
 
 One successful patch does not establish a unique minimal circuit. Redundant pathways can hide necessity, while out-of-distribution interventions can exaggerate it. Compare ablation, resampling and matched controls. Report individual prompt effects as well as the mean, especially when the denominator of a normalized recovery score is small.
 
+<ResearchPaper arxivId="2211.00593" title="Interpretability in the Wild: a Circuit for Indirect Object Identification in GPT-2 small" citation="Wang et al., 2022">
+
+Wang and colleagues asked how GPT-2 small completes sentences like “After Priya and Maya sat down, Maya handed a note to …” with the recipient’s name. They measured the gap between the recipient’s and giver’s logits. To trace that signal backward from the output, they used **path patching**. They substituted an attention head’s activation from a matched sentence with three different names and let the substitution reach a chosen receiver along selected paths. A drop in the logit gap showed that the path carried information useful to this prediction.
+
+The team identified 26 attention heads. The resulting circuit retained 87% of the model’s average logit gap on this task. Some heads began copying the recipient’s name only after the usual heads were removed, and other targeted removals exposed gaps in the circuit description. A good match on the original prompts measures **faithfulness**. Comparing the proposed circuit and full model after the same knockouts tests whether the explanation also captures backup pathways.
+
+</ResearchPaper>
+
 <WorkedExample title={"Normalize a restoration"} formula={"recovery = (patched − corrupted) / (clean − corrupted)"}>
 
 Suppose the clean logit difference is +4, the corrupted value is −2, and a patch gives +1. The intervention restored 3 of the 6 lost logit units, so normalized recovery is 0.5. This describes one metric on one contrast. It is not a statement that the head performs half of the model’s reasoning.
@@ -39,5 +47,3 @@ Yes. The patched result can overshoot the clean one. The normalization uses two 
 
 - **Activation.** An intermediate value computed by a model for a particular input.
 - **Ablation.** An intervention that removes or replaces a component’s contribution to measure its effect.
-
-<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2211.00593">Interpretability in the Wild · Wang et al. ↗</a></p>

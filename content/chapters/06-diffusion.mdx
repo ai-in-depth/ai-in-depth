@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck, Experiment } from '../components.mjs'
+import { WorkedExample, SelfCheck, Experiment, ResearchPaper } from '../components.mjs'
 
 export const meta = {
   "slug": "diffusion",
@@ -23,6 +23,14 @@ For noise prediction, sample a clean example, a timestep and a noise vector. Add
 
 The same noisy observation can be consistent with many clean images. Reverse updates move the sample through progressively less noisy distributions. A sampler’s step count, noise schedule and solver interact. Compare outputs at a fixed seed across several prompts before attributing a visible difference to one setting.
 
+<ResearchPaper arxivId="2006.11239" title="Denoising Diffusion Probabilistic Models" citation="Ho et al., 2020">
+
+The paper defines a forward process that adds a little Gaussian noise at each timestep. Its closed-form marginal lets training jump directly to a randomly chosen timestep. The model receives the noisy image and timestep, and its loss compares the noise it predicts with the noise actually added.
+
+To generate an image, the paper starts with Gaussian noise and uses the network’s predictions to parameterize each move to a less noisy state. The authors demonstrated this process on image datasets including CIFAR-10. The scalar experiment below shows how one forward step combines signal and noise. In the paper, reverse sampling applies learned updates across all image coordinates over many timesteps.
+
+</ResearchPaper>
+
 <WorkedExample title={"One forward-noise coordinate"} formula={"xₜ = √āₜ · x₀ + √(1 − āₜ) · ε"}>
 
 Let x₀ = 0.8, ε = −0.6 and āₜ = 0.64. The noisy coordinate is 0.8 × 0.8 + 0.6 × (−0.6) = 0.28. If an oracle returns the exact ε, rearranging the equation recovers 0.8. At low signal levels that inversion also magnifies any prediction error.
@@ -45,5 +53,3 @@ Its magnitude is √0.99 / √0.01 ≈ 9.95. A small noise prediction error can 
 
 - **Noise schedule.** The choice of how the signal and noise coefficients vary over diffusion timesteps.
 - **Sampler.** The update rule that moves a sample through successive noise levels.
-
-<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2006.11239">Denoising Diffusion Probabilistic Models · Ho et al. ↗</a></p>

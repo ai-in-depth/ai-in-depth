@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck } from '../components.mjs'
+import { WorkedExample, SelfCheck, ResearchPaper } from '../components.mjs'
 
 export const meta = {
   "slug": "retrieval",
@@ -18,6 +18,14 @@ Chunk documents so an answer and its qualifying conditions remain together. A se
 ## Measure the handoff
 
 Log the retrieved passage identifiers, their ranks, the text actually included in the prompt, and the support for each material answer claim. Retrieval recall measures whether relevant evidence was found. Citation correctness asks whether the cited span supports the claim, including its conditions. A generator can accurately quote a passage that describes the wrong product.
+
+<ResearchPaper arxivId="2005.11401" title="Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks" citation="Lewis et al., 2020">
+
+The original RAG system paired a sequence-to-sequence generator with a dense passage index built from Wikipedia. It scored candidate documents for an input, generated probabilities conditioned on those documents, and combined the probabilities using their retrieval weights. In one variant the same document was assumed for the whole output. The other combined document-conditioned predictions at each token.
+
+The paper found gains on several knowledge-intensive tasks. The design also gives you a way to localize a failure. If retrieved passages omit the return-policy exception, inspect search or context assembly first. If the exception reaches the generator and the answer still omits it, compare the output against the evidence supplied.
+
+</ResearchPaper>
 
 ## Run an oracle experiment
 
@@ -39,5 +47,3 @@ No. Chunk boundaries, retrieval ranking, reranking, permissions and prompt trunc
 
 - **Reranker.** A model or scoring function that reorders an initial set of retrieved candidates.
 - **Recall.** The fraction of all relevant items present in the retrieved set.
-
-<p className="source"><span className="eyebrow">Primary reading</span><a href="https://arxiv.org/abs/2005.11401">Retrieval-Augmented Generation · Lewis et al. ↗</a></p>

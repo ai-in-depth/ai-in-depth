@@ -1,4 +1,4 @@
-import { WorkedExample, SelfCheck } from '../components.mjs'
+import { WorkedExample, SelfCheck, ResearchPaper } from '../components.mjs'
 
 export const meta = {
   "slug": "tokenizer",
@@ -56,6 +56,14 @@ Step through the BPE merge loop below on a tiny corpus (`low lower lowest`) to w
 <div data-ai-widget="ch3-bpe"></div>
 
 Once training finishes, the merge table is frozen. At inference time, the tokenizer applies those exact learned merges in priority order—never inventing new tokens on the fly.
+
+<ResearchPaper arxivId="1508.07909" title="Neural Machine Translation of Rare Words with Subword Units" citation="Sennrich et al., 2015">
+
+Translation models with a fixed word vocabulary struggle with rare compounds, names, and words absent from training. The authors adapted BPE to learn reusable pieces from a translation corpus. They started with characters and an end-of-word marker, counted adjacent symbols within words, and repeatedly merged the most frequent pair. A novel compound could then be represented as several pieces the model already knew.
+
+The subword models improved BLEU over a dictionary fallback on the English–German and English–Russian translation tests. The merge tree above shows the same frequency-driven rule on a small corpus. Modern byte-based tokenizers apply that rule starting from UTF-8 bytes, which can represent any input character.
+
+</ResearchPaper>
 
 ### Why naive BPE is slow—and how fast BPE fixes it
 
@@ -152,4 +160,4 @@ In BPE tokenizers, spaces are typically merged onto the beginning of the *next* 
 - **UTF-8 byte fallback.** Representing any unknown character or emoji as its raw 1–4 UTF-8 bytes so the tokenizer never hits an out-of-vocabulary error.
 - **Special token.** A reserved vocabulary entry (such as `<|endoftext|>`) used to structure chat turns and signal stop conditions rather than represent literal text.
 
-<p className="source"><span className="eyebrow">Interactive tool & reading</span><a href="https://youtu.be/zduSFxRajkE?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ">GPT Tokenizer Video · Karpathy ↗</a> · <a href="https://tiktokenizer.vercel.app">Tiktokenizer · Interactive BPE Inspector ↗</a> · <a href="https://jytan.net/blog/2025/bpe/#a-quick-background-on-tokenization">Fast BPE from Scratch · Jun Yu Tan ↗</a> · <a href="https://arxiv.org/abs/1508.07909">Subword Units · Sennrich et al. ↗</a></p>
+<p className="source"><span className="eyebrow">Interactive tool & reading</span><a href="https://youtu.be/zduSFxRajkE?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ">GPT Tokenizer Video · Karpathy ↗</a> · <a href="https://tiktokenizer.vercel.app">Tiktokenizer · Interactive BPE Inspector ↗</a> · <a href="https://jytan.net/blog/2025/bpe/#a-quick-background-on-tokenization">Fast BPE from Scratch · Jun Yu Tan ↗</a></p>
