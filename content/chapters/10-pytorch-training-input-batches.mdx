@@ -1,0 +1,93 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "pytorch-batches",
+  "part": "pytorch",
+  "title": "Batch fundamentals",
+  "question": "How do examples become one model input, and which examples contribute to the next update?",
+  "track": "PyTorch → data loading → training",
+  "diagram": "Eight examples are grouped into two full batches of three examples and a smaller final batch of two.",
+  "example": "Track a dataset of eight examples through three forward passes"
+}
+
+A single tabular example with `F` features has shape `(F,)`. Combining `B` examples produces an input with shape `(B, F)`, where index `i` selects the input and target for the same example. A batch of images commonly has shape `(B, C, H, W)`, and a batch of token IDs commonly has shape `(B, T)`. [Tensor fundamentals](pytorch-tensors.html) explains how to read these axes.
+
+## How a DataLoader builds a batch
+
+A map-style dataset exposes individual examples through `__getitem__` and usually supplies a length through `__len__`. A sampler chooses the order of the indices. The loader groups those indices and fetches their examples. Finally, collation produces the actual input and target tensors. Default collation stacks same-shaped tensors along a new leading batch dimension and groups matching fields. For classification, individual integer labels can become a single tensor of shape `(B,)`.
+
+`shuffle=True` changes the index order across training iterations through the loader. This helps when the dataset is ordered by class or source. Keep input–target pairs in the dataset so they move together when shuffled. For evaluation, `shuffle=False` makes it easier to match predictions to examples in the original order. [PyTorch data loading and collation](https://docs.pytorch.org/docs/stable/data.html#loading-batched-and-non-batched-data)
+
+```python
+import torch
+from torch.utils.data import DataLoader, TensorDataset
+
+features = torch.arange(16, dtype=torch.float32).reshape(8, 2)
+targets = torch.arange(8) % 2
+dataset = TensorDataset(features, targets)
+
+loader = DataLoader(dataset, batch_size=3, shuffle=False)
+batches = list(loader)
+assert [inputs.shape for inputs, _ in batches] == [(3, 2), (3, 2), (2, 2)]
+assert [labels.tolist() for _, labels in batches] == [[0, 1, 0], [1, 0, 1], [0, 1]]
+
+full_only = DataLoader(dataset, batch_size=3, drop_last=True)
+assert [len(labels) for _, labels in full_only] == [3, 3]
+```
+
+## Handle the smaller last batch
+
+With eight examples and a batch size of three, the loader returns groups of `3, 3, 2` by default. Use the current tensor’s `shape[0]` when allocating per-example outputs or reshaping the batch. A hard-coded batch size can fail on the last group. `drop_last=True` removes an incomplete group when a training operation needs a fixed batch size. Keep the smaller group during evaluation so each example is represented. An [epoch](pytorch-epochs.html) describes a pass through the training data and can contain many such groups.
+
+<WorkedExample title="Weight an evaluation metric by examples" formula="Global mean = sum of batch loss sums ÷ total examples">
+
+Take batch sizes of `3, 3, 2` and mean losses of `0.4, 0.2, 0.8`. The total loss is `3 × 0.4 + 3 × 0.2 + 2 × 0.8 = 3.4`. Divide by eight to get `0.425`. An ordinary average of the three means gives about `0.467` because it gives the final two examples the same total weight as each group of three. Count loss elements, valid tokens, or other supervised units when the training objective averages over those units. [Gradient fundamentals](pytorch-gradients.html#accumulate-gradients-with-the-right-denominator) shows the same calculation for backward.
+
+</WorkedExample>
+
+## Collate variable-length examples
+
+Sequences in the same group can have different lengths. A custom `collate_fn` can pad them to the longest sequence in the batch and return a Boolean mask. Build the mask from sequence lengths so valid positions stay identifiable even when a real value equals the padding value. A loss mask selects the positions counted in the objective. A model that attends across positions also needs the appropriate attention mask. Check how the model interprets a Boolean mask before passing one in. [PyTorch pad_sequence](https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.rnn.pad_sequence.html)
+
+```python
+import torch
+from torch.nn.utils.rnn import pad_sequence
+from torch.utils.data import DataLoader
+
+def collate_tokens(sequences):
+    lengths = torch.tensor([sequence.numel() for sequence in sequences])
+    padded = pad_sequence(sequences, batch_first=True, padding_value=0)
+    valid = torch.arange(padded.shape[1])[None, :] < lengths[:, None]
+    return padded, valid
+
+dataset = [torch.tensor([4, 0, 7]), torch.tensor([2])]
+tokens, valid = next(iter(DataLoader(dataset, batch_size=2, collate_fn=collate_tokens)))
+assert tokens.tolist() == [[4, 0, 7], [2, 0, 0]]
+assert tokens[valid].tolist() == [4, 0, 7, 2]
+assert valid.sum().item() == 4
+```
+
+When sequence lengths vary widely, grouping similar lengths can reduce wasted padding. Shuffle the training groups so the model still sees a varied order. Track both examples per step and valid units per step, especially for work with a fixed token budget.
+
+## Distinguish the forward batch from the update batch
+
+A **microbatch** is processed in one forward and backward pass. Gradient accumulation can combine several microbatches into one optimizer update. Clear gradients before the first microbatch, run backward on each with the right denominator, then step once. Smaller microbatches can reduce activation memory. Exact equivalence to a single forward pass also depends on the model. Training-mode batch normalization, for example, uses statistics from the examples it sees together.
+
+With `DistributedDataParallel`, each participating process runs a local forward pass. When counts are equal, the effective examples per update are `local examples per forward × accumulated forwards × world size`. A local group of eight examples, four accumulation passes, and two processes give 64 examples per update. DDP averages gradients across processes. For unequal valid-token counts and default DDP averaging, an exact global token mean uses each process’s summed loss multiplied by `world size ÷ total valid tokens` before backward. [PyTorch DistributedDataParallel](https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html)
+
+## Choose a batch size by measuring the pipeline
+
+A larger per-forward batch can make better use of an accelerator until you reach memory or compute limits. Measure peak memory and examples or valid tokens per second after warmup. Check time spent waiting for data separately from model execution. Compare model quality on the same validation set and record optimizer updates along with throughput. Changing the effective batch size also changes how often parameters update at a fixed data budget.
+
+<SelfCheck question="Why can two training runs with the same effective batch size have different activation memory and gradients?">
+
+One run may process the entire group in one forward pass. A run that accumulates smaller microbatches typically holds a smaller set of activations at any moment. The gradient matches only when the loss weighting is correct and the forward computation treats the examples equivalently. A larger batch can produce different batch-normalization statistics.
+
+</SelfCheck>
+
+## Glossary
+
+- **Batch.** The examples processed together in one forward pass.
+- **Collation.** Assembling dataset examples into tensors and fields that a model can consume together.
+- **Microbatch.** A forward-pass batch whose gradients contribute to a shared update.
+- **Effective batch size.** The number of examples contributing to one optimizer update.

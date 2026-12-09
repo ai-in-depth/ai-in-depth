@@ -1,9 +1,4 @@
 <% repository = "https://github.com/ai-in-depth/ai-in-depth.github.io" %>
-<% {pytorch_chapters, foundation_chapters} = Enum.split_with(chapters, &(&1["slug"] == "pytorch")) %>
-<% groups = [
-  {"foundations-contents", hd(parts()), foundation_chapters},
-  {"pytorch-contents", {"PyTorch", nil}, pytorch_chapters}
-] %>
 <main class="wrap cover" id="main">
   <header class="masthead">
     <h1><img src="masthead.svg" alt="AI in Depth" width="570" height="70"></h1>
@@ -11,7 +6,7 @@
     <div class="masthead-actions">
       <nav aria-label="Guide navigation">
         <a href="chapters/index.html">Contents</a>
-        <%= if pytorch_chapters != [] do %><a href="#pytorch-contents">PyTorch</a><% end %>
+        <%= if List.keymember?(groups, "pytorch", 0) do %><a href="#pytorch-contents">PyTorch</a><% end %>
         <a href="#experiments">Experiments</a>
         <a href="#notebooks">Notebooks</a>
         <a href="downloads/ai-in-depth.pdf" download>Download the complete guide (PDF)</a>
@@ -35,11 +30,12 @@
     <h2><a class="heading-link" href="chapters/index.html">Table of contents.</a></h2>
     <p><a href="chapters/index.html">Browse the illustrated index</a></p>
     <div class="index">
-      <%= for {id, {part, subtitle}, group} <- groups, group != [] do %>
+      <%= for {part_id, part, subtitle, group} <- groups do %>
+        <% id = part_id <> "-contents" %>
         <section id="<%= id %>" class="part" style="grid-column: 1 / -1;" aria-labelledby="<%= id %>-title">
           <h3 id="<%= id %>-title"><%= part %></h3>
           <%= if subtitle do %><p><%= subtitle %></p><% end %>
-          <ol role="list"><%= for item <- group do %>
+          <ol role="list"><%= for {item, _position} <- group do %>
             <li><a href="chapters/<%= item["slug"] %>.html"><span><%= escape(item["title"]) %></span><i aria-hidden="true"></i><small><%= item["words"] %> words</small></a></li>
           <% end %></ol>
         </section>
@@ -60,23 +56,28 @@
   <section class="notebooks" id="notebooks" aria-labelledby="notebooks-title">
     <h2 id="notebooks-title">Jupyter notebooks</h2>
     <p>Preview the Python code here, or download a notebook to run it in Jupyter.</p>
-    <%= for {filename, title, description, source} <- notebooks do %>
-    <article class="notebook">
-      <div class="notebook-heading">
-        <div>
-          <h3><%= escape(title) %></h3>
-          <p><%= escape(description) %></p>
-        </div>
-        <a href="downloads/workshop/<%= filename %>" download aria-label="Download <%= filename %>">Download .ipynb</a>
-      </div>
-      <details class="notebook-preview">
-        <summary>Preview <%= filename %></summary>
-        <div data-notebook="downloads/workshop/<%= filename %>">
-          <template data-notebook-content><%= escape(source) %></template>
-          <noscript><p>Enable JavaScript to preview the code here, or use the download link above.</p></noscript>
-        </div>
-      </details>
-    </article>
+    <%= for {id, heading, notebooks} <- notebook_groups do %>
+      <section class="notebook-group" id="<%= id %>" aria-labelledby="<%= id %>-title">
+        <h3 id="<%= id %>-title"><%= heading %></h3>
+        <%= for {filename, title, description, source} <- notebooks do %>
+          <article class="notebook" id="notebook-<%= Path.rootname(filename) %>">
+            <div class="notebook-heading">
+              <div>
+                <h4><%= escape(title) %></h4>
+                <p><%= escape(description) %></p>
+              </div>
+              <a href="downloads/workshop/<%= filename %>" download aria-label="Download <%= filename %>">Download .ipynb</a>
+            </div>
+            <details class="notebook-preview">
+              <summary>Preview <%= filename %></summary>
+              <div data-notebook="downloads/workshop/<%= filename %>">
+                <template data-notebook-content><%= escape(source) %></template>
+                <noscript><p>Enable JavaScript to preview the code here, or use the download link above.</p></noscript>
+              </div>
+            </details>
+          </article>
+        <% end %>
+      </section>
     <% end %>
   </section>
   <section class="contribute" id="contribute" aria-labelledby="contribute-title">

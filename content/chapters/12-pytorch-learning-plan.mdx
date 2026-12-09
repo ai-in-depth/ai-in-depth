@@ -1,0 +1,87 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "pytorch-learning-plan",
+  "part": "pytorch",
+  "title": "Projects and resources",
+  "question": "What should you study, build, and be able to demonstrate at each stage?",
+  "track": "PyTorch → practice → specialization",
+  "diagram": "Learn the basics, train and evaluate a model, profile it, deploy it, and then choose a specialization.",
+  "example": "Train and release a small classifier, then use the measurements to decide what to learn next"
+}
+
+Start with [Tensor fundamentals](pytorch-tensors.html), then run the [PyTorch fundamentals training example](pytorch.html#train-a-model-on-cpu). Use [Training and deployment](pytorch-roadmap.html) as a reference for production decisions. This plan turns those ideas into a 16-week project you can complete on CPU. Budget about 6–8 hours a week if you already know basic Python. Read enough to start the week’s task, spend most of the time building, and record what happened before moving on. If a task takes two weeks, carry the same project forward at that pace.
+
+Use **one FashionMNIST classifier** throughout. It predicts one clothing category from a grayscale image. Start with a linear model, improve it with a small convolutional network, and serve one reviewed checkpoint. Keep a small, fixed subset for fast checks. Report which split and hardware each measurement used so results from the subset stay distinguishable from results on the full dataset. [FashionMNIST dataset reference](https://docs.pytorch.org/vision/stable/generated/torchvision.datasets.FashionMNIST.html)
+
+## Weeks 1–3 — Tensors and a baseline
+
+| Week | Assignment | Evidence to keep |
+| --- | --- | --- |
+| 1 | Run the CPU training loop. Predict the shape after each tensor operation, then use [Gradient fundamentals](pytorch-gradients.html) to compute one gradient by hand and compare it with autograd. | A notebook or script with shape assertions and the checked gradient. |
+| 2 | Load FashionMNIST and visualize examples with their labels. Split the provided training set into training and validation sets, save the indices, and set aside the provided test set. | A split manifest, sample counts by class, and the commands needed to recreate the data. |
+| 3 | Train a linear classifier on flattened images. Check that the model returns ten logits per image and that the loss receives integer class labels. Compare validation accuracy with a majority-class baseline. | The training command, baseline metrics, and a brief explanation of each step in the loop. |
+
+**Ready to advance** when a second run uses the same split and you can trace a batch from the data loader to the parameter update. Work through the tensors, data, autograd, and optimization lessons. [PyTorch Learn the Basics](https://docs.pytorch.org/tutorials/beginner/basics/intro.html)
+
+## Weeks 4–7 — Data, training, and evaluation
+
+| Week | Assignment | Evidence to keep |
+| --- | --- | --- |
+| 4 | Build a small CNN with `nn.Module`. Make it overfit one fixed batch first, then train it on the same split as the linear model. | The model code, a shape test, and the fixed-batch loss curve. |
+| 5 | Move training into a configurable script. Save model state, optimizer state, and epoch at checkpoint time. Interrupt a run, resume it, and check that the next epoch and learning rate are correct. | A reproducible training command and a tested resume command. |
+| 6 | Compare both models on validation macro F1 and per-class recall. Inspect a confusion matrix and a sample of errors. | A report with the same metrics for both models, plus examples of recurring mistakes. |
+| 7 | Choose one change prompted by the errors. Compare it with the baseline under the same split, seed, and training budget. Record failures as well as gains. | A comparison with your hypothesis, results, and the checkpoint you would take forward. |
+
+**Ready to advance** when another person can start a training run, resume a saved run, and reproduce your model comparison within a stated tolerance. Read the classification chapters for losses and metrics and the convolution chapters for model design. [Dive into Deep Learning — PyTorch track](https://d2l.ai/) · [Saving and loading models](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html)
+
+## Weeks 8–11 — Measure one bottleneck
+
+| Week | Assignment | Evidence to keep |
+| --- | --- | --- |
+| 8 | Benchmark the selected model on your device. Fix the batch size, input shapes, and timing procedure. Record setup and warmup separately from steady-state time. | The benchmark script and a baseline for examples per second and memory. |
+| 9 | Capture a short profiler trace and identify time spent preparing batches, moving tensors, and running model operations. | The trace and a short explanation of the bottleneck you can actually see. |
+| 10 | Change one relevant setting. On CPU, try a different number of data-loading workers or adjust thread count. Where supported, measure `torch.compile` or mixed precision in a separate experiment. | Before-and-after results for speed, memory, and validation quality under the same workload. |
+| 11 | Repeat measurements to check how much they vary. Keep a change only when the measured benefit meets the target you set. | A decision note that names the benchmark, the improvement or regression, and the remaining bottleneck. |
+
+<WorkedExample title="Decide whether a faster run is worth keeping" formula="Throughput change = (candidate examples/s ÷ baseline examples/s − 1) × 100%">
+
+A baseline processes 800 examples per second at peak memory of 310 MiB. A candidate reaches 1,000 examples per second at 335 MiB. That is **25% higher throughput** and **25 MiB more memory**. If the device limit for this step is 320 MiB, the candidate misses the memory budget. Keep the baseline for that device and record the tradeoff so you can revisit it under a different workload.
+
+</WorkedExample>
+
+**Ready to advance** when the improvement, or the decision to keep the baseline, is supported by a repeatable benchmark. Use the tuning guide as a reference once the trace gives you a question to test. [PyTorch Profiler](https://docs.pytorch.org/docs/stable/profiler.html) · [Performance Tuning Guide](https://docs.pytorch.org/tutorials/recipes/recipes/tuning_guide.html)
+
+## Weeks 12–16 — Release and operate the model
+
+| Week | Assignment | Evidence to keep |
+| --- | --- | --- |
+| 12 | Package the chosen checkpoint, model definition, preprocessing, label map, and dependency versions. Confirm that your training script and inference code produce matching outputs on fixed examples in evaluation mode. | A versioned model bundle and a test of the inference contract. |
+| 13 | Run a local CPU inference endpoint. Validate image dimensions and format before inference. Return the top prediction and the model version. | An example request and response, plus tests for valid and malformed input. |
+| 14 | Set target p95 latency, successful requests per second, and error rate from your service requirements. Then measure those metrics in a load test with fixed concurrency and inputs. | The load-test script, workload settings, predeclared limits, and measured results. |
+| 15 | Simulate a change in inputs by lowering contrast on a separate evaluation copy. Compare input statistics and labeled performance. Rehearse switching to the previous model bundle. | A drift report, rollback steps, and proof that the endpoint reports the restored version. |
+| 16 | Evaluate the selected release on the untouched test split. Publish the training, evaluation, and load-test results and ask someone to reproduce the release decision. | A case study with run commands, metrics, versioned artifacts, and a release or hold decision. |
+
+**Capstone pass criteria.** A reader can train or load the model from a clean environment, reproduce the stated evaluation within tolerance, and restore an earlier version. The release decision uses quality, p95 latency, and error rate under the same documented workload. Start with the serving and operations material, then use the monitoring lab for a worked example. [Introduction to Machine Learning Systems](https://mlsysbook.ai/vol1/) · [Full Stack Deep Learning — deployment and monitoring](https://fullstackdeeplearning.com/course/2022/)
+
+## Milestones through 2030
+
+- **2027 — Complete the core project.** Publish the classifier case study with its code, split manifest, checkpoint, and repeatable benchmark. Get another person to run it.
+- **2028 — Study scaling from measurements.** Compare your single-device baseline with DDP if multiple GPUs are available. Study FSDP2 when model state is the memory constraint. Record examples per second and memory per device with the global batch size documented. If you have CPU only, start with a small CPU distributed example and keep the measurements scoped to that setup. [PyTorch distributed tutorials](https://docs.pytorch.org/tutorials/distributed.html)
+- **2029 — Choose one specialization.** For **LLM engineering**, fine-tune a small pretrained model, compare it with a baseline on fixed examples, and document evaluation failures. For **ML systems**, implement a tiny Transformer and profile memory and runtime. Select assignments that fit your hardware. [Hugging Face LLM Course](https://huggingface.co/learn/llm-course/chapter1/1) · [Stanford CS336](https://cs336.stanford.edu/)
+- **2030 — Reproduce a release decision.** Revisit your strongest project and ask a peer to reproduce the result, explain one tradeoff, and rehearse a rollback using the repository. Close gaps revealed by the review.
+
+Once a year, check the official compiler, distributed, and deployment documentation. Rerun a known benchmark in a pinned environment before upgrading a dependency. Keep an evidence log with the version, the result, and the reason for each change so the plan can evolve with the tools.
+
+<SelfCheck question="A new compiler setting makes inference faster but lowers per-class recall. Is the setting ready to ship?">
+
+Check the predetermined quality thresholds and the size and repeatability of the change. If recall falls below a required threshold, hold the release even when latency improves. Inspect the affected class, confirm that preprocessing and evaluation still match the baseline, and measure again after any fix.
+
+</SelfCheck>
+
+## Glossary
+
+- **Split manifest.** The saved sample identifiers or indices assigned to each dataset split.
+- **Macro F1.** The unweighted mean of the F1 scores for the individual classes.
+- **Inference contract.** The accepted input formats and shapes, output fields, and behavior on invalid inputs.
+- **Rollback drill.** A practice run that restores a previous model version and verifies its behavior.

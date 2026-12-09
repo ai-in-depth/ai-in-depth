@@ -1,0 +1,158 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "pytorch-gradients",
+  "part": "pytorch",
+  "title": "Gradient fundamentals",
+  "question": "How does a scalar loss tell each model parameter which way to move?",
+  "track": "PyTorch → gradients → optimization",
+  "diagram": "The forward pass maps input x through an affine operation and an activation to a scalar loss. The backward pass combines local derivatives in the reverse direction.",
+  "example": "Trace a loss backward through one neuron"
+}
+
+A training step uses the inputs and current parameters to compute a loss. Backward then measures how sensitive that loss is to each parameter. The optimizer turns those sensitivities into an update. Keep those operations separate when debugging. A correct gradient can still lead to a poor result if the loss, learning rate, or update rule is unsuitable.
+
+Start with [Tensor fundamentals](pytorch-tensors.html) if you are still learning to read shapes. This chapter derives the gradients you will see in the [PyTorch training loop](pytorch.html#train-a-model-on-cpu).
+
+To run the calculations cell by cell, use the [PyTorch Tensors & Gradients notebook](../index.html#notebook-pytorch-tensors-and-gradients).
+
+## Derivatives, gradients, and descent
+
+For a scalar input `w` and loss `L(w)`, the derivative describes the local change in loss per unit change in `w`. If the derivative is positive, a small increase in `w` raises the loss. If it is negative, a small increase lowers it. If the derivative is zero, the first-order change vanishes. Flat regions, saddles, and stationary minima can all have zero gradient.
+
+With many parameters, each **partial derivative** varies one parameter while holding the others fixed. The **gradient** collects those partial derivatives and has the same shape as the parameter tensor. To estimate the loss change from a small parameter displacement `Δw`, sum the elementwise products `gradient * Δw`. This gives the directional derivative when `Δw` is a unit direction. In Euclidean geometry, the gradient points in the direction of steepest local increase. Plain SGD uses `w ← w − learning_rate × gradient`. A large step can overshoot because the derivative was measured at the starting point.
+
+For `L(w) = (w − 3)²` at `w = 1`, the derivative is `−4`. A learning rate of `0.1` moves `w` to `1.4` and lowers the loss from `4` to `2.56`. The negative derivative tells the optimizer to move the parameter upward.
+
+## Backpropagate through one neuron
+
+Write the forward calculation as a series of local operations. An affine layer computes `z = wx + b`. ReLU computes `a = max(0, z)`. The squared error is `L = (a − y)²`. Each operation has a local derivative.
+
+The **chain rule** multiplies derivatives along a path. To calculate `∂L/∂w`, multiply `∂L/∂a`, `∂a/∂z`, and `∂z/∂w`. When paths branch and then meet at the same parameter, add their contributions. Backpropagation visits operations in reverse order and reuses the upstream gradient it has already computed. PyTorch records a graph during the forward pass and uses it for this reverse calculation. [PyTorch autograd mechanics](https://docs.pytorch.org/docs/stable/notes/autograd.html)
+
+<WorkedExample title="Derive a weight and bias update" formula="∂L/∂w = (∂L/∂a) × (∂a/∂z) × (∂z/∂w)">
+
+Take `x = 2`, `w = 0.5`, `b = 0.5`, and `y = 3`. Then `z = a = 1.5`, so the loss is `2.25`. The loss sends back `2(a − y) = −3`. ReLU passes it through because `z` is positive. Multiplying by `x` gives a weight gradient of `−6`. Multiplying by `∂z/∂b = 1` gives a bias gradient of `−3`. One SGD step with learning rate `0.1` moves the weight to `1.1` and the bias to `0.8`.
+
+</WorkedExample>
+
+```python
+import torch
+
+x, target = torch.tensor(2.0), torch.tensor(3.0)
+weight = torch.tensor(0.5, requires_grad=True)
+bias = torch.tensor(0.5, requires_grad=True)
+optimizer = torch.optim.SGD([weight, bias], lr=0.1)
+
+optimizer.zero_grad(set_to_none=True)
+prediction = torch.relu(weight * x + bias)
+loss = (prediction - target).square()
+loss.backward()
+torch.testing.assert_close(weight.grad, torch.tensor(-6.0))
+torch.testing.assert_close(bias.grad, torch.tensor(-3.0))
+optimizer.step()
+torch.testing.assert_close(weight.detach(), torch.tensor(1.1))
+torch.testing.assert_close(bias.detach(), torch.tensor(0.8))
+```
+
+## Derive the gradients of a batched linear layer
+
+Use the convention `Y = X @ W + b`. For a batch of `B` examples, `X` has shape `(B, Din)`, `W` has shape `(Din, Dout)`, and `b` has shape `(Dout,)`. Let `G = ∂L/∂Y`, shaped `(B, Dout)`. Each row records how the loss responds to changing that example’s outputs.
+
+| Gradient | Calculation | Shape |
+| --- | --- | --- |
+| Weights | `X.T @ G` sums input features times upstream gradients across examples. | `(Din, Dout)` |
+| Bias | `G.sum(dim=0)` sums over the batch because the same bias was broadcast to each row. | `(Dout,)` |
+| Input | `G @ W.T` sends sensitivities to the preceding layer. | `(B, Din)` |
+
+For mean squared error, `G = 2 * (Y - target) / Y.numel()`. The denominator includes every example and output element. Sum reduction removes that denominator. `nn.Linear` stores the weight with shape `(Dout, Din)` and uses its transpose in the forward computation. Match the storage convention before comparing its weight gradient with a hand derivation. [PyTorch Linear](https://docs.pytorch.org/docs/stable/generated/torch.nn.Linear.html) · [MSE loss](https://docs.pytorch.org/docs/stable/generated/torch.nn.MSELoss.html)
+
+```python
+import torch
+
+x = torch.tensor([[1., 2.], [3., 4.], [5., 6.]], requires_grad=True)
+w = torch.tensor([[1., -1.], [2., 0.5]], requires_grad=True)
+b = torch.tensor([0.5, -0.5], requires_grad=True)
+target = torch.tensor([[3., 0.], [6., 1.], [9., 2.]])
+
+y = x @ w + b
+loss = (y - target).square().mean()
+loss.backward()
+
+g = 2 * (y.detach() - target) / y.numel()
+torch.testing.assert_close(w.grad, x.detach().T @ g)
+torch.testing.assert_close(b.grad, g.sum(dim=0))
+torch.testing.assert_close(x.grad, g @ w.detach().T)
+```
+
+## Accumulate gradients with the right denominator
+
+Each backward call adds new contributions to the parameter’s `.grad`. A typical optimizer update starts by clearing old gradients. If the batch is too large to fit, run a forward and backward pass for each microbatch and take one optimizer step after all of them. This releases each microbatch’s graph before the next one.
+
+To reproduce a mean loss across uneven microbatches, divide each microbatch’s **summed** loss by the total number of contributing elements. Equivalently, weight its mean by its element count divided by the total. Dividing by the number of microbatches gives unequal examples different weights when batch sizes differ. For masked tokens, count valid positions. Exact agreement also requires matching forward behavior. Batch normalization uses statistics from the batch it sees, so splitting it can change the outputs and gradients.
+
+```python
+import torch
+
+features = torch.arange(1., 6.)
+targets = 2 * features
+whole = torch.tensor(0.5, requires_grad=True)
+split = whole.detach().clone().requires_grad_()
+
+whole_loss = (whole * features - targets).square().mean()
+whole_loss.backward()
+for x, y in zip(features.split([2, 3]), targets.split([2, 3])):
+    microbatch_loss = (split * x - y).square().sum() / targets.numel()
+    microbatch_loss.backward()
+
+torch.testing.assert_close(split.grad, whole.grad)
+```
+
+The [autograd module in Tensor fundamentals](pytorch-tensors.html#module-4-automatic-differentiation) covers leaves, detached tensors, and the distinction between zero and missing gradients.
+
+[Batch fundamentals](pytorch-batches.html) connects these microbatch calculations to data loading and the global batch size.
+
+## Check a derivative numerically
+
+At a smooth point, evaluate the function at `w + ε` and `w − ε`. Divide their difference by `2ε` to estimate the derivative. Use double precision and check several points. A large step measures curvature rather than the local slope, while a tiny step can disappear into rounding error. At a kink such as ReLU at zero, the two sides can have different derivatives, so a finite-difference check there may disagree with autograd’s chosen value.
+
+```python
+import torch
+
+def loss(w):
+    return (3 * w - 2).square()
+
+w = torch.tensor(0.7, dtype=torch.float64, requires_grad=True)
+epsilon = 1e-5
+finite_difference = (loss(w.detach() + epsilon) - loss(w.detach() - epsilon)) / (2 * epsilon)
+(gradient,) = torch.autograd.grad(loss(w), w)
+torch.testing.assert_close(gradient, finite_difference)
+assert torch.autograd.gradcheck(loss, (w,))
+```
+
+Use [PyTorch gradcheck](https://docs.pytorch.org/docs/stable/generated/torch.autograd.gradcheck.html) on small inputs with an independently understood expected result. A passing derivative check establishes local agreement with the forward function. Check the forward outputs and loss separately.
+
+## Diagnose an update that fails
+
+| Symptom | What to inspect |
+| --- | --- |
+| `.grad is None` | Check `requires_grad`, whether the parameter participates in the loss, and whether a detach or gradient-disabled block interrupted its path. |
+| Gradients are present but near zero | Inspect layer-by-layer norms and activation distributions. Saturated sigmoid or tanh units have small derivatives. A ReLU with persistently negative inputs sends zero gradient through those activations. |
+| Norms grow sharply or become nonfinite | Find the first nonfinite forward value or gradient. Check input scales, loss reduction, precision, and learning rate. Global norm clipping can limit an unusually large finite update. With gradient scaling, unscale before clipping. |
+| Loss improves on one batch and worsens on another | Inspect the data and targets, then measure loss and gradient norms over several batches. A minibatch estimates the full-data gradient and can point in a different direction. |
+
+Start with a fixed tiny batch. Compare gradients before and after one controlled change, then check whether the optimizer actually changes the weights. Clipping limits large steps. Fix the underlying instability before relying on it. [Gradient clipping](https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html) · [AMP examples](https://docs.pytorch.org/docs/stable/notes/amp_examples.html)
+
+<SelfCheck question="Your microbatches contain two and six examples. Why does averaging their mean losses give the wrong full-batch gradient?">
+
+Each microbatch gets half the total weight, even though one contains three times as many examples. With the same number of contributing outputs per example, multiply the two means by `2/8` and `6/8` before accumulating gradients. This makes each example contribute equally.
+
+</SelfCheck>
+
+## Glossary
+
+- **Partial derivative.** The local rate of change with respect to one input while other inputs are fixed.
+- **Gradient.** The collection of partial derivatives of a scalar function with respect to its inputs.
+- **Upstream gradient.** The derivative of the loss with respect to an operation’s output, passed into its backward rule.
+- **Backpropagation.** Reverse traversal of the computation graph to combine local derivatives.
+- **Microbatch.** A portion of a batch processed in one forward and backward pass before a shared optimizer update.

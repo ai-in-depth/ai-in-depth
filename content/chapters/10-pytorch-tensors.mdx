@@ -1,0 +1,399 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "pytorch-tensors",
+  "part": "pytorch",
+  "title": "Tensor fundamentals",
+  "question": "How do tensor shapes, memory, and execution affect correctness and performance?",
+  "track": "PyTorch → tensors → memory → execution",
+  "diagram": "A three-by-four batch has three rows for examples and four columns for features.",
+  "example": "Read a batch as three examples with four features each"
+}
+
+Inputs, targets, model weights, and gradients all travel through PyTorch as tensors. Start by reading a tensor’s shape and storage, then follow what happens when you index its values, differentiate an operation, move data to an accelerator, or split it across devices.
+
+The CPU examples build up from small tensors you can inspect by hand. The hardware and distributed modules identify the features that need an accelerator, additional packages, or a specific backend. For worked derivations of backpropagation and parameter updates, continue to [Gradient fundamentals](pytorch-gradients.html).
+
+Practice inspecting shapes, broadcasting, and shared memory in the [PyTorch Tensors & Gradients notebook](../index.html#notebook-pytorch-tensors-and-gradients).
+
+## Module 1 — Architectural foundations and memory model
+
+<span id="read-the-shape-and-axes"></span>
+
+### 1.1 The logical tensor and its storage
+
+A scalar has shape `()` and no axes. A vector of three values has shape `(3,)` and one axis. In the plate above, a batch of shape `(3, 4)` has three examples on axis 0 and four features on axis 1. Inspect `x.shape`, `x.ndim`, and `x.numel()` for axis sizes, rank, and element count. Give the axes names when you read or write shapes. The sizes alone carry no information about what they represent.
+
+For a dense strided tensor, the logical `torch.Tensor` records how to interpret bytes in an underlying `torch.UntypedStorage`. Multiple tensors can share that storage and describe different views of it. For a matrix, the storage position of `x[i, j]` in elements is `x.storage_offset() + i * x.stride(0) + j * x.stride(1)`. Multiply by `x.element_size()` to turn the position into a byte offset. `x.data_ptr()` gives the address of the first element for a regular materialized tensor. The storage pointer may be different when there is an offset. Compare the storage pointers when investigating aliasing between live dense tensors. [PyTorch storage reference](https://docs.pytorch.org/docs/stable/storage.html)
+
+A row-major contiguous `(3, 4)` matrix has strides `(4, 1)`. Transposing it swaps the shape and strides without moving values. `contiguous()` returns the same tensor if it already matches the requested memory format. Otherwise it allocates and copies its logical elements. For a dense result, the new data buffer holds `numel() * element_size()` bytes, with linear copy work and elapsed time that depends on device, strides, and memory bandwidth. Both allocations count toward peak memory while the original remains live. [Tensor views](https://docs.pytorch.org/docs/stable/tensor_view.html) · [Contiguous](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.contiguous.html)
+
+```python
+import torch
+
+batch = torch.arange(12, dtype=torch.float32).reshape(3, 4)
+rows = batch[1:]
+assert rows.storage_offset() == 4
+assert rows.data_ptr() - batch.data_ptr() == 4 * batch.element_size()
+
+transposed = batch.transpose(0, 1)
+assert transposed.stride() == (1, 4)
+assert transposed.untyped_storage().data_ptr() == batch.untyped_storage().data_ptr()
+packed = transposed.contiguous()
+assert packed.stride() == (3, 1)
+assert packed.untyped_storage().nbytes() == 48
+assert packed.untyped_storage().data_ptr() != batch.untyped_storage().data_ptr()
+```
+
+<span id="choose-a-data-type-and-device"></span>
+
+### 1.2 Data types and precision
+
+The `dtype` determines how values are encoded. `float32` is a common training baseline, `float64` gives higher floating-point precision, `int64` stores indices, `uint8` stores values from 0 to 255, and `bool` is useful for masks. The `device` is where a tensor resides. For matrix multiplication, put the operands on the same device with matching dtypes. Assign the result of `x.to(device="cpu", dtype=torch.float32)` when a conversion is needed.
+
+| Format | Practical implication |
+| --- | --- |
+| `float16` | 5 exponent and 10 fraction bits. Check for overflow, underflow, and suitable accumulation precision. |
+| `bfloat16` | 8 exponent and 7 fraction bits. It has a wider exponent range and lower precision than `float16`. |
+| `float8_e4m3fn`, `float8_e5m2` | E4M3 trades exponent range for an extra fraction bit. E5M2 offers more range. Confirm that the operation and hardware support the chosen format. |
+| Quantized INT4 and INT8 | Values are approximated using integer codes and quantization parameters. Packed INT4 weights can reduce model size. Kernel and packing support determine whether inference gets faster. |
+
+For arithmetic such as addition, promotion considers categories and operand ranks. A `float32` vector added to a `float64` vector yields `float64`. Python scalars and zero-dimensional tensors follow specific rules, and FP8 shell dtypes have limited support. Inspect `torch.result_type(a, b)` for ordinary promotion. Choose a wider accumulation dtype explicitly where supported, such as `x.sum(dtype=torch.float32)` for a half-precision input. Validate low-precision changes against a higher-precision reference. [Tensor attributes and promotion](https://docs.pytorch.org/docs/stable/tensor_attributes.html) · [TorchAO quantized inference](https://docs.pytorch.org/ao/stable/workflows/inference.html)
+
+### 1.3 Dense, sparse, ragged, and quantized representations
+
+`torch.strided` is the dense layout used above. Sparse layouts omit implicit zeros and store indices alongside values. COO (`torch.sparse_coo`) stores a coordinate per entry. CSR (`torch.sparse_csr`) stores row boundaries and column indices, while CSC (`torch.sparse_csc`) stores column boundaries and row indices. BSR (`torch.sparse_bsr`) compresses rows of fixed-size blocks and stores a dense value block at each recorded position. Check both forward and backward support for the operation, device, and layout before choosing a sparse representation. [PyTorch sparse layouts](https://docs.pytorch.org/docs/stable/sparse.html)
+
+`torch.nested.nested_tensor(sequences, layout=torch.jagged)` can pack variable-length sequences into a values buffer with offsets, avoiding padding along one ragged axis. Verify operator coverage for your model. Quantization is a separate property from layout. An affine quantized tensor with dtype `torch.qint8` or `torch.quint8` interprets its signed or unsigned integer codes with a scale and zero point, approximately `real = scale * (code - zero_point)`. Quantized kernels use those parameters. [Nested tensors](https://docs.pytorch.org/docs/stable/nested.html) · [Affine quantization](https://docs.pytorch.org/docs/stable/generated/torch.quantize_per_tensor.html)
+
+## Module 2 — Initialization, interoperability, and serialization
+
+### 2.1 Factory functions and allocation
+
+`torch.tensor(data)` copies the data and creates a fresh leaf tensor. `torch.as_tensor(data)` reuses compatible data where possible and preserves autograd history where applicable. The legacy `torch.Tensor([1, 2])` uses the default floating dtype, while `torch.tensor([1, 2])` infers `int64`. Use an explicit factory to express whether the arguments are data or a shape.
+
+Use `zeros` or `ones` for known values, `rand` for uniform samples, `randn` for standard normal samples, and `randint` for discrete uniform samples. Factories such as `zeros_like`, `randn_like`, and `empty_like` inherit shape, dtype, and device unless overridden. `empty` leaves the storage uninitialized in ordinary use. Fill every element before reading it. [Tensor creation](https://docs.pytorch.org/docs/stable/tensors.html) · [Uninitialized allocation](https://docs.pytorch.org/docs/stable/generated/torch.empty.html)
+
+### 2.2 Zero-copy memory bridges
+
+`torch.from_numpy(array)` shares compatible CPU memory and produces a tensor you cannot resize. A CPU tensor also shares storage through `.numpy()` when it has a supported dtype and layout, requires no gradient, and its conjugate and negative flags are clear. `.numpy(force=True)` can detach or move data and may return a copy. Shared wrappers hold the backing memory alive. Treat producer-owned buffers as shared, and copy a read-only array before wrapping it if you intend to write. [NumPy import](https://docs.pytorch.org/docs/stable/generated/torch.from_numpy.html) · [NumPy export](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.numpy.html)
+
+```python
+import numpy as np
+import torch
+
+array = np.arange(4, dtype=np.float32)
+view = torch.from_numpy(array)
+view[0] = 8
+assert array[0] == 8
+copied = torch.tensor(array)
+array[0] = 3
+assert view[0].item() == 3 and copied[0].item() == 8
+```
+
+DLPack can share compatible GPU allocations without moving data through the host. Consume a CuPy or JAX array using `torch.from_dlpack(array)` when the producer implements the protocol. The protocol can coordinate the consumer stream with the producer. TensorFlow also exports eagerly evaluated tensors via `tf.experimental.dlpack.to_dlpack(t)`. Pass the returned capsule to `torch.from_dlpack` once. Device, dtype, and layout support vary, and cross-device placement may copy. Keep foreign aliases read-only unless both frameworks allow writes. This matters for immutable JAX arrays. [PyTorch DLPack](https://docs.pytorch.org/docs/stable/generated/torch.from_dlpack.html) · [CuPy interoperability](https://docs.cupy.dev/en/stable/user_guide/interoperability.html#dlpack) · [JAX DLPack](https://docs.jax.dev/en/latest/_autosummary/jax.dlpack.from_dlpack.html) · [TensorFlow DLPack](https://www.tensorflow.org/api_docs/python/tf/experimental/dlpack/to_dlpack)
+
+For tabular data, select numeric features and handle nulls before making a dense batch. Apache Arrow's compatible, null-free primitive arrays can expose a read-only NumPy view with `to_numpy(zero_copy_only=True)`. Polars can share suitable contiguous, null-free numeric data with `to_numpy(allow_copy=False)`, typically with Fortran order. Pandas `to_numpy(copy=False)` allows a copy if one is needed, for example to coerce mixed dtypes. Check dtype, strides, and writability before handing a result to PyTorch. Combining columns into a dense matrix may allocate even when each individual column can be shared. [Arrow](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.to_numpy) · [Polars](https://docs.pola.rs/api/python/stable/reference/dataframe/api/polars.DataFrame.to_numpy.html) · [Pandas](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.to_numpy.html)
+
+### 2.3 Safe serialization and memory-mapped reads
+
+Save a model's `state_dict()` with `torch.save`. When loading a trusted tensor checkpoint, explicitly use `torch.load(path, map_location="cpu", weights_only=True)`. PyTorch checkpoints use pickle for metadata. The restricted weights-only loader limits which objects can be restored, so still verify provenance and inspect tensor shapes and resource requirements. Compatible file checkpoints also support `mmap=True` for lazy storage reads. [PyTorch serialization](https://docs.pytorch.org/docs/stable/notes/serialization.html)
+
+For exchanging tensor weights, Hugging Face Safetensors stores a structured header and tensor bytes without pickle. `safe_open(path, framework="pt", device="cpu")` lets you select tensors and use memory-mapped CPU reads. Mapping lets the operating system page data in on demand. Materializing a conversion or transferring data to GPU memory still allocates and copies. Choose a separate, explicit format for configuration or other training state you need to resume. [Safetensors](https://huggingface.co/docs/safetensors/en/index)
+
+## Module 3 — Indexing, reshaping, and tensor algebra
+
+<span id="index-slice-and-reshape"></span>
+
+### 3.1 Advanced indexing and slicing
+
+For a batch of shape `(3, 4)`, `x[1, 2]` selects a scalar by zero-based row and column. `x[1]` selects one example with shape `(4,)`. Use `x[1:2]` to keep the batch axis and obtain shape `(1, 4)`. Basic indexing returns a view. Reading with a list, an integer index tensor, or a Boolean mask gathers values into a new tensor. Direct assignment such as `x[x < 0] = 0` writes into the original. [Tensor views and indexing](https://docs.pytorch.org/docs/stable/tensor_view.html)
+
+| Operation | When to use it |
+| --- | --- |
+| `torch.index_select(x, dim, index)` | Apply the same one-dimensional index list along an axis, for example to reorder the batch. |
+| `torch.gather(x, dim, index)` | Pick a different feature for each example. The output has the index tensor’s shape, and the input and index require the same rank. |
+| `torch.scatter(x, dim, index, src)` | Place values at indexed destinations and return a new tensor. `scatter_` writes into the destination. Choose a reduction such as `scatter_add_` when multiple inputs should contribute to the same position. Duplicate destinations in plain scatter can produce nondeterministic results. |
+| `torch.where(condition, a, b)` | Select from two broadcastable inputs while keeping the broadcasted result shape. A mask expression such as `x[x > 5]` instead packs the selected values into one result. |
+
+```python
+import torch
+
+batch = torch.arange(12).reshape(3, 4)
+indices = torch.tensor([[0], [2], [3]])
+selected = torch.gather(batch, dim=1, index=indices)
+assert selected.tolist() == [[0], [6], [11]]
+reordered = torch.index_select(batch, dim=0, index=torch.tensor([2, 0]))
+assert reordered.shape == (2, 4)
+spread = torch.scatter(torch.zeros_like(batch), dim=1, index=indices, src=selected)
+assert spread.tolist() == [[0, 0, 0, 0], [0, 0, 6, 0], [0, 0, 0, 11]]
+assert torch.where(batch >= 6, batch, 0).shape == (3, 4)
+```
+
+[Gather](https://docs.pytorch.org/docs/stable/generated/torch.gather.html) · [Scatter destinations and reductions](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.scatter_.html) · [Conditional selection](https://docs.pytorch.org/docs/stable/generated/torch.where.html)
+
+### 3.2 Shape and stride manipulation
+
+For dense tensors, these operations can change the logical view while keeping the same storage:
+
+- **`view`** reinterprets a compatible stride layout and raises an error when the requested shape cannot be represented that way. **`transpose`** swaps two axes and **`permute`** reorders an entire set of axes.
+- **`unsqueeze`** inserts a size-one axis. **`squeeze(dim)`** removes a specified axis when its size is one. Prefer the explicit dimension for batches so a batch of one keeps its batch axis.
+- **`expand`** repeats a singleton dimension logically with a zero stride. For example, `bias.unsqueeze(0).expand(3, 4)` gives a `(3, 4)` view of four bias values. Multiple output positions can address the same storage. Clone it before writing independent values.
+
+Use **`reshape`** when you need a particular shape and can accept a copy. **`flatten(start_dim, end_dim)`** combines adjacent axes, and may also copy. **`unflatten(dim, sizes)`** splits one axis into a view with the given sizes, whose product equals the original size. Use `clone()` when independent storage is part of the requirement. [Tensor views](https://docs.pytorch.org/docs/stable/tensor_view.html)
+
+The optional **einops** library gives axes names in the expression. For features shaped `(batch, time, channels)`, `rearrange(x, "b t c -> b c t")` moves the channel axis, `reduce(x, "b t c -> b c", "mean")` averages over time, and `repeat(x, "b t c -> b heads t c", heads=4)` introduces four heads. Check the actual storage and strides whenever an operation’s allocation matters. [einops API](https://einops.rocks/api/rearrange/)
+
+<span id="align-shapes-before-broadcasting"></span>
+
+### 3.3 Broadcasting and vectorized math
+
+Broadcasting has three steps. **Align axes from the right.** **Treat missing leading axes as size one.** For each aligned pair, **require equal sizes or a singleton**. A singleton expands to the other size. Adding a `(4,)` bias to a `(3, 4)` batch gives each example the same four feature biases without building three copies of the bias. [PyTorch broadcasting rules](https://docs.pytorch.org/docs/stable/notes/broadcasting.html)
+
+<WorkedExample title="Subtract one target per example" formula="(B, 1) − (B,) → (B, B) · (B, 1) − (B, 1) → (B, 1)">
+
+Suppose predictions have shape `(3, 1)` and targets have shape `(3,)`. Broadcasting treats the target as `(1, 3)`, so the subtraction compares each prediction with all three targets. Use `targets.unsqueeze(1)` to pair one prediction with one target. Check the shapes before evaluating the loss.
+
+</WorkedExample>
+
+<span id="multiply-a-batch-by-a-weight-matrix"></span>
+
+Matrix multiplication uses `@` and sums over a shared dimension. A batch of shape `(3, 4)` times weights of shape `(4, 2)` produces `(3, 2)` scores. With batched inputs, `torch.einsum("btd,bdf->btf", tokens, weights)` names batch, time, input features, and output features explicitly. The missing output index `d` is summed. Use `torch.linalg.solve(A, b)` for a nonsingular system `A @ x = b` and `torch.linalg.svd` when you need a matrix decomposition. For real signals, `torch.fft.rfft` returns a one-sided complex spectrum. Pass the original length to `irfft` so an odd-length signal round-trips correctly. [Einsum](https://docs.pytorch.org/docs/stable/generated/torch.einsum.html) · [Linear algebra](https://docs.pytorch.org/docs/stable/linalg.html) · [FFT](https://docs.pytorch.org/docs/stable/fft.html)
+
+```python
+import torch
+
+batch = torch.arange(12, dtype=torch.float32).reshape(3, 4)
+weights = torch.tensor([[1., 0.], [0., 1.], [1., 0.], [0., 1.]])
+scores = batch @ weights + torch.tensor([0.5, -0.5])
+assert scores.shape == (3, 2)
+assert scores[0].tolist() == [2.5, 3.5]
+
+tokens = batch.unsqueeze(0).expand(2, 3, 4)
+batched_weights = weights.unsqueeze(0).expand(2, 4, 2)
+torch.testing.assert_close(
+    torch.einsum("btd,bdf->btf", tokens, batched_weights),
+    tokens @ batched_weights,
+)
+
+matrix = torch.tensor([[3., 1.], [1., 2.]])
+rhs = torch.tensor([9., 8.])
+torch.testing.assert_close(matrix @ torch.linalg.solve(matrix, rhs), rhs)
+signal = torch.arange(5, dtype=torch.float32)
+spectrum = torch.fft.rfft(signal)
+torch.testing.assert_close(torch.fft.irfft(spectrum, n=signal.numel()), signal)
+```
+
+In-place methods such as `add_` modify storage that aliases can see. In-place operations also require the result to fit the destination’s existing shape. An `out=` argument writes into a supplied tensor and can save allocation in routines that support it. Use a separate destination unless the operation explicitly allows overlap with its inputs. Many `out=` variants reject gradient-tracked inputs. Start with ordinary expressions during training and measure allocation costs before introducing mutable buffers. [Broadcasting and in-place operations](https://docs.pytorch.org/docs/stable/notes/broadcasting.html)
+
+## Module 4 — Automatic differentiation
+
+### 4.1 The dynamic computation graph
+
+In ordinary gradient mode, a differentiable operation enters the graph when at least one input requires gradients. PyTorch builds this directed acyclic graph during each forward pass, so it can follow the branches the current input actually takes. For a tracked result, `grad_fn` points to the node that computes its local backward rule. An addition or matrix multiplication may show `AddBackward0` or `MmBackward0`. Treat those names as debugging details.
+
+A user-created parameter with `requires_grad=True` is usually a **leaf** (`is_leaf=True`) with no `grad_fn`. A tracked intermediate is a **non-leaf**. Backward normally accumulates gradients into `.grad` on leaves that require them. Call `intermediate.retain_grad()` before backward to inspect the gradient of an intermediate. [Autograd mechanics](https://docs.pytorch.org/docs/stable/notes/autograd.html)
+
+For a function with Jacobian `J`, a **Jacobian–vector product** (JVP) applies `J` to an input direction `v` to get the corresponding output change. A **vector–Jacobian product** (VJP) sends an upstream output gradient `u` back to the inputs as `Jᵀu` using column vectors. Ordinary backward chains VJPs without building the full Jacobian. A scalar loss starts with a gradient of 1. For a vector result, supply an upstream gradient with the result’s shape. [Tensor.backward](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.backward.html)
+
+```python
+import torch
+from torch.func import jvp, vjp
+
+
+def f(x):
+    return torch.stack((x[0] * x[1], x[0] + x[1].square()))
+
+
+x = torch.tensor([2.0, 3.0], requires_grad=True)
+direction = torch.tensor([1.0, 2.0])
+upstream = torch.tensor([2.0, -1.0])
+_, output_change = jvp(f, (x,), (direction,))
+_, pullback = vjp(f, x)
+(input_gradient,) = pullback(upstream)
+
+torch.testing.assert_close(output_change, torch.tensor([7.0, 13.0]))
+torch.testing.assert_close(input_gradient, torch.tensor([5.0, -2.0]))
+
+intermediate = f(x)
+intermediate.retain_grad()
+intermediate.backward(upstream)
+torch.testing.assert_close(x.grad, input_gradient)
+torch.testing.assert_close(intermediate.grad, upstream)
+```
+
+### 4.2 Gradient lifecycle and pitfalls
+
+- Every backward call **adds** contributions to the existing parameter gradients. At the start of an update, `optimizer.zero_grad(set_to_none=True)` clears the buffers. After backward, parameters that received no gradient still have `.grad is None` and the optimizer skips them. A zero tensor can still lead to an update through momentum or weight decay. To accumulate over microbatches, zero once, run backward on each appropriately weighted loss, then step once. [Optimizer.zero_grad](https://docs.pytorch.org/docs/stable/generated/torch.optim.Optimizer.zero_grad.html)
+- Backward normally releases saved intermediates after using them. Use `retain_graph=True` only if another backward pass must traverse the same graph. It keeps intermediates alive and uses memory. When multiple losses share a graph and need one combined gradient, sum them and call backward once. A fresh forward pass suffices for the next training iteration. [Tensor.backward](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.backward.html)
+- `x.detach()` disconnects the result from autograd and shares storage with `x`. `x.clone()` copies the data and preserves the gradient path. Use `x.detach().clone()` for an independent, untracked snapshot. Avoid `.data`, whose mutations can evade autograd’s checks and silently corrupt gradients. [Detach](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.detach.html) · [Clone](https://docs.pytorch.org/docs/stable/generated/torch.clone.html) · [PyTorch migration guide](https://pytorch.org/blog/pytorch-0_4_0-migration-guide/)
+- `torch.no_grad()` pauses reverse-mode recording for a block. You can use its ordinary output tensors in later tracked operations. `torch.inference_mode()` skips additional tracking and disables forward-mode AD. Reserve tensors created in it for inference-only paths. `model.eval()` separately controls behavior such as dropout and batch normalization. [Grad modes](https://docs.pytorch.org/docs/stable/notes/autograd.html#grad-modes)
+- If a gradient is missing, inspect `requires_grad`, `is_leaf`, and `grad_fn` along the path to the loss. Check for a detach, a grad-disabled block, or a conversion to a Python number. To diagnose a backward failure or NaN, wrap the relevant forward **and** backward calls in `with torch.autograd.set_detect_anomaly(True):`. It adds overhead and can trace a failing backward node back to the forward call. An in-place operation that changes a value saved for backward, including through an alias, can trigger a version-counter error. Use an out-of-place operation when the saved value must survive. [Anomaly detection](https://docs.pytorch.org/docs/stable/autograd.html#debugging-and-anomaly-detection)
+
+### 4.3 Custom backward rules and composable transforms
+
+Use native operations when they already express the calculation. When wrapping an external kernel or specifying a derivative yourself, subclass `torch.autograd.Function` and call its `apply` method. Save tensors needed for backward with `ctx.save_for_backward`. The backward method receives one upstream gradient per output and returns one entry per input. Use `None` for inputs with no gradient. This example checks the implementation against numerical finite differences in double precision. [Extending PyTorch](https://docs.pytorch.org/docs/stable/notes/extending.html#extending-torch-autograd)
+
+```python
+import torch
+
+
+class Cube(torch.autograd.Function):
+    @staticmethod
+    def forward(x):
+        return x.pow(3)
+
+    @staticmethod
+    def setup_context(ctx, inputs, output):
+        (x,) = inputs
+        ctx.save_for_backward(x)
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        (x,) = ctx.saved_tensors
+        return grad_output * 3 * x.square()
+
+
+x = torch.tensor([1.5, -2.0], dtype=torch.float64, requires_grad=True)
+assert torch.autograd.gradcheck(Cube.apply, (x,))
+```
+
+`torch.func.grad` differentiates scalar-returning functions. `vmap` applies a function over a batch axis, so `vmap(grad(loss))` computes gradients for individual examples. `jacrev` forms a Jacobian using reverse-mode AD, and `hessian` forms second derivatives of a scalar function. Materialize these arrays for small problems. Use a JVP or VJP when only the corresponding product is needed. Custom `Function`s need separate `forward` and `setup_context` methods for use with these transforms, plus rules for the specific transforms used, such as `jvp` or a batching rule for `vmap`. [torch.func API](https://docs.pytorch.org/docs/stable/func.api.html) · [Custom functions and transforms](https://docs.pytorch.org/docs/stable/notes/extending.func.html)
+
+```python
+import torch
+from torch.func import grad, hessian, jacrev, vmap
+
+
+def loss(x):
+    return x.square().sum()
+
+
+batch = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
+torch.testing.assert_close(vmap(grad(loss))(batch), 2 * batch)
+point = batch[0]
+torch.testing.assert_close(jacrev(torch.square)(point), torch.diag(2 * point))
+torch.testing.assert_close(hessian(loss)(point), 2 * torch.eye(point.numel()))
+```
+
+## Module 5 — Hardware acceleration and memory optimization
+
+### 5.1 Device management and host-to-device transfers
+
+`torch.device` combines a backend and an optional ordinal. Use `cpu` for host memory, `cuda:0` for the first CUDA-visible device, `mps` for Apple Metal, and `xpu` for supported Intel accelerators. Check backend availability before selecting it. Move the model and batch onto the same device and derive temporary tensors from existing ones with factories like `torch.zeros_like(x)`. A `with torch.device("cuda:0")` block changes the default placement for factories that omit `device=`. Existing tensors stay where they were allocated. [Tensor attributes](https://docs.pytorch.org/docs/stable/tensor_attributes.html)
+
+On CUDA, `DataLoader(pin_memory=True)` can stage batches in page-locked host memory. The GPU's DMA copy engine can read from this memory directly. `batch.to(device, non_blocking=True)` lets the host proceed without waiting for the copy. Device-side overlap requires a pinned source, a separate copy stream from the compute stream, and an available copy engine. Keep the pinned source alive and unchanged until the copy completes. For asynchronous device-to-host copies, wait before reading the CPU destination. Pinning consumes a limited host resource, and pinning from scratch on the hot path can offset the gain. [Pinned memory and non-blocking transfers](https://docs.pytorch.org/tutorials/intermediate/pinmem_nonblock.html)
+
+A CUDA stream orders its own operations. An event recorded after a copy lets the compute stream wait at the point of dependency. `record_stream()` tells the caching allocator that a device tensor's storage is still in use by another stream. This example queues independent computation before waiting for the copy. Confirm overlap on the target hardware with a profiler. [CUDA stream semantics](https://docs.pytorch.org/docs/stable/notes/cuda.html#cuda-streams)
+
+```python
+import torch
+
+if torch.cuda.is_available():
+    device = torch.device("cuda", torch.cuda.current_device())
+    host = torch.ones(1 << 20, device="cpu", pin_memory=True)
+    resident = torch.ones(256, device=device)
+    copy_stream = torch.cuda.Stream(device=device)
+    compute_stream = torch.cuda.current_stream(device)
+
+    with torch.cuda.stream(copy_stream):
+        batch = host.to(device, non_blocking=True)
+        copy_done = copy_stream.record_event()
+
+    independent = resident.square().sum()
+    compute_stream.wait_event(copy_done)
+    result = batch.sum() + independent
+    batch.record_stream(compute_stream)
+    copy_done.synchronize()  # The host buffer can now be reused.
+    assert result.item() == (1 << 20) + 256
+```
+
+### 5.2 GPU memory, profiling, and recomputation
+
+The CUDA caching allocator reserves VRAM and reuses blocks to avoid frequent device allocations. `torch.cuda.memory_allocated()` counts bytes occupied by live tensors. `memory_reserved()` includes cached memory. Fragmentation occurs when free pieces of reserved segments cannot satisfy a new allocation of the requested size. `empty_cache()` releases unused, releasable cached blocks to the system while live tensors remain allocated. For an out-of-memory workload with many inactive split blocks, `PYTORCH_ALLOC_CONF=max_split_size_mb:128` illustrates how to cap splitting on the native allocator. Tune from measured allocation sizes as the limit can reduce reuse and is ignored by `cudaMallocAsync`. [CUDA memory management](https://docs.pytorch.org/docs/stable/notes/cuda.html#memory-management)
+
+Read `torch.cuda.memory_summary()` for aggregate allocator statistics. Use `torch.cuda.memory_snapshot()` for allocator state and the CUDA memory visualization tools to trace allocations leading to a peak. Compare those observations with a `torch.profiler.profile(profile_memory=True)` trace over a short, representative window. CUDA libraries or extensions that allocate outside the PyTorch allocator can contribute to total device usage without appearing in its snapshots. [Understanding CUDA memory usage](https://docs.pytorch.org/docs/stable/torch_cuda_memory.html) · [PyTorch profiler](https://docs.pytorch.org/docs/stable/profiler.html)
+
+Activation checkpointing keeps a region's inputs and recomputes needed intermediates during backward. Apply it to a region with large saved activations and affordable recomputation. Verify gradients against eager execution, then compare peak allocated memory and step time. Keep the computation consistent across the original forward and recomputation. This gradient check runs on CPU. [Activation checkpointing](https://docs.pytorch.org/docs/stable/checkpoint.html)
+
+```python
+import torch
+from torch.utils.checkpoint import checkpoint
+
+x = torch.linspace(-1, 1, steps=8, requires_grad=True)
+
+
+def block(tensor):
+    return tensor.sin().square()
+
+
+checkpoint(block, x, use_reentrant=False).sum().backward()
+torch.testing.assert_close(x.grad, 2 * x.detach().sin() * x.detach().cos())
+```
+
+### 5.3 Mixed precision and quantization
+
+`torch.amp.autocast("cuda", dtype=torch.float16)` chooses precision per eligible operation within a forward pass. For typical CUDA FP16 training, `torch.amp.GradScaler("cuda")` scales the loss before backward, then unscales gradients for the optimizer step and adjusts the scale. BF16 has a wider exponent range than FP16 and generally needs no gradient scaling. Check that the target backend supports the chosen dtype and operations, and compare validation quality with a full-precision baseline. [Automatic mixed precision](https://docs.pytorch.org/docs/stable/amp.html)
+
+Post-training quantization converts trained weights and, in some schemes, activations into lower-bit values with scale and sometimes zero-point metadata. TorchAO's `quantize_` applies configurations such as `Int4WeightOnlyConfig` for groupwise 4-bit weights. An inference kernel may unpack or dequantize those weights before computing, so low-bit storage alone does not establish low-bit arithmetic or faster execution. Match the packing format to a supported backend, then measure quality, memory, and latency at the intended batch sizes. [TorchAO quantized inference](https://docs.pytorch.org/ao/stable/index.html) · [Int4 weight-only configuration](https://docs.pytorch.org/ao/stable/api_reference/generated/torchao.quantization.Int4WeightOnlyConfig.html)
+
+## Module 6 — Compilation, custom kernels, and distributed tensors
+
+### 6.1 Graph capture and kernel fusion
+
+`torch.compile` uses TorchDynamo to observe Python frames and transform bytecode, extracting sequences of tensor operations into FX graphs. Guards describe assumptions for reusing those graphs. At a graph break, Dynamo can run unsupported Python eagerly and resume capture later. A guard failure can trigger recompilation. Shape-dependent Python branches and calls such as `.item()` used for Python control flow can limit capture. Try `fullgraph=True` to expose breaks when you need a single graph. For an input whose batch axis varies, annotate it with `torch._dynamo.mark_dynamic(x, 0)` outside the compiled function before capture. Constraints, branching, and backend support can still limit shape reuse. [Dynamo overview](https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler_dynamo_overview.html) · [Dynamic shapes](https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler_dynamic_shapes.html)
+
+TorchInductor is the default backend. It generates code such as Triton kernels on supported GPUs and C++/OpenMP on CPU. Fusing a pointwise chain can keep intermediates in registers instead of writing them back to global memory. This saves launches and memory traffic. Compare eager and compiled outputs, measure cold-start and warmed execution separately, and repeat with representative shapes. [PyTorch compiler](https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler.html)
+
+### 6.2 Write and validate a custom kernel
+
+In Triton, a program handles a block of elements. Each program derives its offsets from `tl.program_id`. The mask guards loads and stores in the partial final block. Run this as a Python file with Triton installed on a supported CUDA setup. It assumes contiguous one-dimensional inputs. [Triton vector addition](https://triton-lang.org/main/getting-started/tutorials/01-vector-add.html)
+
+```python
+import torch
+
+if torch.cuda.is_available():
+    import triton
+    import triton.language as tl
+
+    @triton.jit
+    def add_block(x_ptr, y_ptr, out_ptr, count, block_size: tl.constexpr):
+        offsets = tl.program_id(0) * block_size + tl.arange(0, block_size)
+        valid = offsets < count
+        x = tl.load(x_ptr + offsets, mask=valid, other=0.0)
+        y = tl.load(y_ptr + offsets, mask=valid, other=0.0)
+        tl.store(out_ptr + offsets, x + y, mask=valid)
+
+    x = torch.rand(1003, device="cuda")
+    y = torch.rand_like(x)
+    out = torch.empty_like(x)
+    block_size = 256
+    grid = (triton.cdiv(x.numel(), block_size),)
+    add_block[grid](x, y, out, x.numel(), block_size)
+    torch.testing.assert_close(out, x + y)
+```
+
+For C++/CUDA, `torch.utils.cpp_extension` builds and loads code that can use ATen tensors and operators. Register the operator schema and device implementations with PyTorch's dispatcher. Supply an autograd formula for training and a fake implementation that returns shape and dtype metadata for compiler tracing when those features are needed. Check correctness against an eager reference, including tail sizes and supported layouts. [C++ and CUDA custom operators](https://docs.pytorch.org/tutorials/advanced/cpp_custom_ops.html)
+
+### 6.3 Containers and distributed tensors
+
+`TensorDict` groups named fields with shared leading batch dimensions. A batch of token IDs, masks, and labels can have distinct field shapes and dtypes, while slicing the container selects matching examples from each field. DTensor addresses placement across ranks. It combines a local tensor with a `DeviceMesh` and placements such as `Shard(dim)`, `Replicate()`, and `Partial()`. A partial result still needs a reduction. Redistributing a shard to a replica can require an all-gather and materialize the full tensor on each rank. [TensorDict overview](https://docs.pytorch.org/tensordict/stable/overview.html) · [DTensor](https://docs.pytorch.org/docs/stable/distributed.tensor.html)
+
+Fully Sharded Data Parallel (FSDP2) uses `fully_shard` to divide parameters, gradients, and optimizer state across data-parallel workers. It gathers parameters as modules need them and reduce-scatters gradients. Tensor parallelism (TP) splits computation within a layer. A column-wise linear partition can compute separate output features on each rank, while a row-wise partition splits the input features and combines partial results. PyTorch's `parallelize_module` applies a DTensor-based plan to selected layers. Compare peak per-rank memory and collective time. A layout that saves memory can spend more time communicating. [FSDP2](https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html) · [Tensor parallelism tutorial](https://docs.pytorch.org/tutorials/intermediate/TP_tutorial.html)
+
+<SelfCheck question="Why can a transposed view and a contiguous copy give the same answer with different memory and gradient behavior?">
+
+A transpose changes how logical indices map to existing storage. A contiguous copy materializes values if the requested layout requires it. A mutation through a view may also change its base tensor. If autograd saved that value for backward, the mutation can cause a version-counter error. A copy made with `clone()` has independent storage and still carries gradients. Use `detach().clone()` for an independent, untracked snapshot.
+
+</SelfCheck>
+
+## Glossary
+
+- **Axis.** One dimension of a tensor, such as examples or features.
+- **Shape.** The length of each axis, in order.
+- **Storage.** The backing memory from which tensor elements are read or written.
+- **Stride.** The distance, measured in elements, between adjacent positions along an axis.
+- **View.** A tensor that accesses storage shared with another tensor.
+- **Broadcasting.** Aligning compatible shapes without materializing repeated inputs.
+- **Graph break.** A boundary where the compiler stops capturing a region and execution resumes outside that region.
+- **Placement.** The rule that says how a distributed tensor is replicated or partitioned along a device mesh axis.

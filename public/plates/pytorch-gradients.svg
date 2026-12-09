@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166">
+  <defs>
+    <g id="step" stroke="#5264b9">
+      <path d="M0 15 11 7h139l-11 8Z" fill="#eef0fc"/>
+      <path d="m139 15 11-8v70l-11 8Z" fill="#d7dffb"/>
+      <path d="M0 15h139v70H0Z" fill="#fafbff"/>
+    </g>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="m0 0 6 3-6 3Z" fill="#5264b9"/>
+    </marker>
+  </defs>
+  <g transform="translate(10 12)">
+    <use href="#step"/>
+    <use href="#step" x="176"/>
+    <use href="#step" x="352"/>
+    <use href="#step" x="528"/>
+    <g fill="#41475c" font-family="monospace" font-size="13" text-anchor="middle">
+      <text x="69" y="40">INPUT</text>
+      <text x="245" y="40">AFFINE</text>
+      <text x="421" y="40">ACTIVATION</text>
+      <text x="597" y="40">LOSS</text>
+    </g>
+    <g fill="#2439a7" font-family="Georgia, serif" font-size="20" font-style="italic" text-anchor="middle">
+      <text x="69" y="65">x</text>
+      <text x="245" y="65">z = wx + b</text>
+      <text x="421" y="65">a = φ(z)</text>
+      <text x="597" y="65">L(a, y)</text>
+    </g>
+    <g fill="none" stroke="#5264b9" stroke-width="1.5" marker-end="url(#arrow)">
+      <path d="M154 50h17"/>
+      <path d="M330 50h17"/>
+      <path d="M506 50h17"/>
+    </g>
+    <g fill="none" stroke="#5264b9" stroke-width="1.5" marker-end="url(#arrow)">
+      <path d="M597 92v19H428"/>
+      <path d="M414 111H252"/>
+      <path d="M238 111H69V92"/>
+    </g>
+    <g fill="#41475c" font-family="monospace" font-size="12" text-anchor="middle">
+      <text x="157" y="131">∂z/∂x</text>
+      <text x="333" y="131">∂a/∂z</text>
+      <text x="509" y="131">∂L/∂a</text>
+    </g>
+  </g>
+</svg>

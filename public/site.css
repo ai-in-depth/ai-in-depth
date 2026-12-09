@@ -57,9 +57,10 @@ figcaption { margin-top: .7rem; text-align: center; color: var(--muted); font-si
 .experiments a span:last-child { color: var(--ink); }
 .experiments a:hover span:first-child { text-decoration: underline; }
 .notebooks > p { color: var(--muted); }
+.notebook-group + .notebook-group { margin-top: 2rem; }
 .notebook { border-top: 1px dotted var(--line); padding: 1.15rem 0; }
 .notebook-heading { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .45rem 1.5rem; }
-.notebook h3 { margin: 0 0 .25rem; font-size: 1.1rem; }
+.notebook h4 { margin: 0 0 .25rem; font-size: 1.1rem; }
 .notebook p { margin: 0; }
 .notebook-heading > a, .notebook-preview summary { font: .85rem/1.5 var(--mono); }
 .notebook-preview { margin-top: .75rem; }
@@ -117,7 +118,7 @@ details summary, .next a { color: var(--blue); }
 .reading th { font-family: var(--mono); font-size: .76rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); border-bottom: 2px solid var(--line); white-space: nowrap; }
 .reading tbody tr:hover { background: #4a51c206; }
 .reading pre { background: #f5f6fa; border: 1px solid var(--line); border-radius: 6px; padding: .9rem 1rem; overflow-x: auto; font-family: var(--mono); font-size: .85rem; line-height: 1.5; margin: 1.4rem 0; }
-.reading :not(pre) > code { font-family: var(--mono); font-size: .86em; background: #f3f5ff; padding: .12rem .35rem; border-radius: 4px; }
+.reading :not(pre) > code { font-family: var(--mono); font-size: .86em; background: #f3f5ff; padding: .12rem .35rem; border-radius: 4px; overflow-wrap: anywhere; }
 .reading [data-ai-widget] { margin: 1.5rem 0; }
 footer { text-align: center; padding: 4rem 0 2.5rem; }
 footer p:first-child { margin: 0 0 3rem; }

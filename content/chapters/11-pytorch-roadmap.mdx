@@ -1,0 +1,79 @@
+import { WorkedExample, SelfCheck } from '../components.mjs'
+
+export const meta = {
+  "slug": "pytorch-roadmap",
+  "part": "pytorch",
+  "title": "Training and deployment",
+  "question": "How do you turn a working training loop into a model your team can ship and operate?",
+  "track": "PyTorch → training → production",
+  "diagram": "The roadmap moves from data and a baseline through training, profiling, and deployment to monitoring.",
+  "example": "From a reproducible baseline to a monitored release"
+}
+
+Start with the [CPU training loop](pytorch.html#train-a-model-on-cpu). Then build one model through the stages below. Each stage leaves an artifact a teammate can inspect and a check that tells you when to move on.
+
+For a week-by-week schedule and readings, see [Projects and resources](pytorch-learning-plan.html).
+
+## Establish a baseline and freeze the data
+
+Define what one prediction represents, which mistakes cost the most, and what the model must improve on. Write down the input shapes, dtypes, valid ranges, label mapping, and what to do with invalid inputs. Keep preprocessing shared between training and inference so both see the same representation.
+
+Split by the unit that can leak across examples, such as a customer or device. Use a later time window for the test set when the system will predict future cases. Fit scalers and vocabularies on training data, tune on validation data, and reserve the test set for the release decision. Save split IDs, a data version, code revision, environment lockfile, and random seeds. Seeds help repeat runs under the same setup. Different PyTorch releases or hardware can still change results. [PyTorch reproducibility notes](https://docs.pytorch.org/docs/stable/notes/randomness.html)
+
+**Advance when** a teammate can rebuild the splits, run a simple baseline, and reproduce its overall and per-class scores within a stated tolerance.
+
+## Make training repeatable and resumable
+
+Move the experiment into a CLI or script with explicit settings for the model, optimizer, learning rate, and data. Test one batch first. Check shape and dtype at the model boundary, verify finite loss and gradients, and overfit a tiny fixed batch as a wiring check. Track training loss and validation metrics separately. Use `model.eval()` with `torch.inference_mode()` for evaluation when gradients are unnecessary.
+
+Save a training checkpoint with the model and optimizer state dicts, step or epoch, and scheduler and gradient-scaler state when used. For a closer restart, preserve random number generator state and the data position your input pipeline can restore. Keep a separately versioned model artifact and preprocessing configuration for serving. [Saving and loading models](https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html)
+
+**Advance when** a clean environment can run a smoke test, and an interrupted run resumes at the expected step with the expected settings.
+
+## Profile a single device and optimize one bottleneck
+
+Record a pre-optimization baseline for examples per second, peak device memory, and validation quality. Use `torch.profiler` on a short representative window to distinguish data loading, transfers, and model computation. If input is the bottleneck, tune the `DataLoader` and transfer path. If compute is the bottleneck, try automatic mixed precision. Use `torch.autocast` around the forward pass and loss, and include `torch.amp.GradScaler` for typical CUDA float16 training. Check for numerical issues and compare against the full-precision baseline. [Profiler](https://docs.pytorch.org/docs/stable/profiler.html) · [Automatic mixed precision](https://docs.pytorch.org/docs/stable/amp.html)
+
+Test `torch.compile` separately when the trace suggests model execution dominates. Measure cold start as well as steady state on representative input shapes. Compilation and recompilation can erase gains on short or variable workloads. [Introduction to torch.compile](https://docs.pytorch.org/tutorials/intermediate/torch_compile_tutorial.html)
+
+**Advance when** a benchmark records the workload, hardware, warmup, and before-and-after results, including the effect on quality.
+
+## Scale training when the measurements justify it
+
+Use `DistributedDataParallel` when a full replica fits on each device and you need more training throughput. Give each rank its share of the inputs, for example with `DistributedSampler`, and call the sampler’s `set_epoch()` when shuffling across epochs. Compare runs with the global batch size and optimization settings documented. [DistributedDataParallel](https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html)
+
+When a replicated model strains memory, evaluate FSDP2 with `torch.distributed.fsdp.fully_shard`. It distributes parameters, gradients, and optimizer states across ranks, trading memory savings for communication. Test save and restore with distributed checkpointing on the target setup. [FSDP2](https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html) · [Distributed checkpointing](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)
+
+**Advance when** you can explain the measured change in examples per second, memory per device, and cost to reach the same validation target.
+
+## Package and load-test inference
+
+Version the model, preprocessing, label map, dependencies, and input/output contract together. Start with an eager PyTorch service or batch worker. Use `torch.export.export` when the target deployment runtime needs an exported graph. Specify the allowed dynamic dimensions and confirm that the runtime supports the exported operations. Verify outputs against eager mode on representative inputs and boundary shapes. [Export tutorial](https://docs.pytorch.org/tutorials/intermediate/torch_export_tutorial.html)
+
+Load-test the whole path, including input decoding, preprocessing, queueing, model execution, and response serialization. Track p95 latency, successful requests per second, timeout rate, and cost per 1,000 successful predictions at realistic concurrency. Compare configurations under the same workload.
+
+<WorkedExample title="Choose a serving configuration" formula="Cost per 1,000 predictions = hourly serving cost ÷ successful predictions per hour × 1,000">
+
+Suppose both configurations meet the quality target and cost $1.80 per serving hour. A single-request configuration serves 100 requests per second with 40 ms p95 latency, about $0.005 per 1,000 predictions at sustained load. Dynamic batching doubles throughput and halves that unit cost, but p95 rises to 95 ms. If the service target is p95 under 80 ms, the first configuration qualifies. Look at queue wait before testing a shorter batching window.
+
+</WorkedExample>
+
+**Advance when** the tested deployment meets the latency, quality, and cost limits together.
+
+## Roll out, monitor, and run a capstone
+
+Release to a small traffic share first and keep the previous version ready to restore. Set rollback triggers for errors, latency, and any reliable early quality signal. Monitor input and prediction distributions, then compare performance once ground-truth labels arrive. A distribution shift is a reason to investigate slices and possible pipeline changes. Label-based evaluation tells you whether quality actually fell.
+
+**Capstone.** Train a small FashionMNIST classifier. Compare against a simple linear baseline using macro F1 and per-class recall, then package a versioned CPU inference endpoint. Load-test it, simulate lower-contrast images as a drift case, and practice switching back to the baseline artifact. Deliver the split manifest, training command and checkpoint, evaluation report, load-test report, and rollout and rollback steps. The project is ready to review when another person can run the documented workflow and reproduce the release decision.
+
+<SelfCheck question="When does switching from single-device training to FSDP2 make sense?">
+
+FSDP2 is worth evaluating when model and optimizer state consume enough memory that sharding could enable a viable workload. A trace that shows devices waiting on slow input calls for work on the data path first. Compare throughput, memory, and cost using a small controlled run before committing to distributed training.
+
+</SelfCheck>
+
+## Glossary
+
+- **Baseline.** A reference model and workload against which you measure changes.
+- **p95 latency.** The response time at or below which 95% of measured requests complete.
+- **Canary.** A rollout that exposes a small portion of traffic to a new version so you can compare it before expanding.

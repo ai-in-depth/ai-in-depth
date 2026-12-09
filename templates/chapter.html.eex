@@ -1,5 +1,3 @@
-<% part_number = 1 %>
-<% {part_name, _} = Enum.at(parts(), 0) %>
 <div class="wrap reader-tools">
   <nav class="breadcrumb" aria-label="Chapter navigation">
     <%= if index > 0 do %><a class="turn" href="<%= Enum.at(chapters, index - 1)["slug"] %>.html" aria-label="Previous chapter">‹</a><% end %>

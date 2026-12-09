@@ -11,25 +11,43 @@ defmodule FieldNotes do
   ])
 
   EEx.function_from_file(:defp, :home, Path.join(@templates, "home.html.eex"), [
-    :chapters,
-    :notebooks
+    :groups,
+    :notebook_groups
   ])
 
   EEx.function_from_file(:defp, :chapter, Path.join(@templates, "chapter.html.eex"), [
     :item,
     :index,
-    :chapters
+    :chapters,
+    :part_number,
+    :part_name
   ])
 
-  EEx.function_from_file(:defp, :contents, Path.join(@templates, "contents.html.eex"), [:chapters])
+  EEx.function_from_file(:defp, :contents, Path.join(@templates, "contents.html.eex"), [
+    :chapters,
+    :groups
+  ])
 
   EEx.function_from_file(:defp, :book, Path.join(@templates, "book.html.eex"), [:chapters])
 
-  defp parts do
-    [
-      {"Foundations",
-       "Explore the AI engineering stack, tokenization, retrieval, and evaluation."}
-    ]
+  defp chapter_part(%{"part" => "pytorch"}), do: "pytorch"
+  defp chapter_part(_chapter), do: "foundations"
+
+  defp parts(chapters) do
+    grouped =
+      chapters
+      |> Enum.with_index(1)
+      |> Enum.group_by(fn {chapter, _position} -> chapter_part(chapter) end)
+
+    for {id, name, summary} <- [
+          {"foundations", "Foundations",
+           "Explore the AI engineering stack, tokenization, retrieval, and evaluation."},
+          {"pytorch", "PyTorch", nil}
+        ],
+        group = Map.get(grouped, id, []),
+        group != [] do
+      {id, name, summary, group}
+    end
   end
 
   def build! do
@@ -39,16 +57,32 @@ defmodule FieldNotes do
       do: raise("MDX compilation failed. Install the locked dependencies with npm ci.")
 
     chapters = JSON.decode!(rendered)
+    groups = parts(chapters)
     workshop = Path.join(@root, "content/workshop")
 
-    notebooks =
-      for {filename, title, description} <- [
-            {"tokenizer.ipynb", "Tokenizer & DataLoader Lab",
-             "Build a byte-pair tokenizer and turn token IDs into sliding-window training batches."},
-            {"vector-database.ipynb", "Vector Database & Retrieval Lab",
-             "Build a small vector index with metadata filters and compare dense and hybrid retrieval."}
+    notebook_groups =
+      for {id, heading, entries} <- [
+            {"tokenization-and-retrieval-labs", "Tokenization and retrieval",
+             [
+               {"tokenizer.ipynb", "Tokenizer & DataLoader Lab",
+                "Build a byte-pair tokenizer and turn token IDs into sliding-window training batches."},
+               {"vector-database.ipynb", "Vector Database & Retrieval Lab",
+                "Build a small vector index with metadata filters and compare dense and hybrid retrieval."}
+             ]},
+            {"pytorch-labs", "PyTorch labs",
+             [
+               {"pytorch-tensors-and-gradients.ipynb", "PyTorch Tensors & Gradients Lab",
+                "Inspect tensor shapes and shared memory, fix a broadcasting error, and check a gradient by hand."},
+               {"pytorch-training-loop.ipynb", "PyTorch Training Loop Lab",
+                "Train a small CPU model, count batches and optimizer updates, and evaluate a saved checkpoint."}
+             ]}
           ] do
-        {filename, title, description, File.read!(Path.join(workshop, filename))}
+        notebooks =
+          for {filename, title, description} <- entries do
+            {filename, title, description, File.read!(Path.join(workshop, filename))}
+          end
+
+        {id, heading, notebooks}
       end
 
     base_url = System.get_env("BASE_URL", "")
@@ -85,7 +119,7 @@ defmodule FieldNotes do
       layout(
         "AI in Depth",
         "An illustrated field guide to modern AI systems.",
-        home(chapters, notebooks),
+        home(groups, notebook_groups),
         "",
         canonical_url(base_url, "")
       )
@@ -96,13 +130,14 @@ defmodule FieldNotes do
       layout(
         "Table of contents · AI in Depth",
         "Browse every chapter by subject or preview.",
-        contents(chapters),
+        contents(chapters, groups),
         "../",
         canonical_url(base_url, "chapters/")
       )
     )
 
-    for {item, index} <- Enum.with_index(chapters) do
+    for {{_id, part_name, _summary, group}, part_number} <- Enum.with_index(groups, 1),
+        {item, position} <- group do
       destination = Path.join([output, "chapters", item["slug"] <> ".html"])
 
       File.write!(
@@ -110,7 +145,7 @@ defmodule FieldNotes do
         layout(
           item["title"] <> " · AI in Depth",
           item["question"],
-          chapter(item, index, chapters),
+          chapter(item, position - 1, chapters, part_number, part_name),
           "../",
           canonical_url(base_url, "chapters/" <> item["slug"] <> ".html")
         )

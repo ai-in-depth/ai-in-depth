@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166">
+  <defs>
+    <g id="batch">
+      <path d="M0 7 7 1h98l-7 6Z" fill="#eef0fc" stroke="#5264b9"/>
+      <path d="m98 7 7-6v31l-7 6Z" fill="#d7dffb" stroke="#5264b9"/>
+      <rect y="7" width="98" height="31" fill="#fafbff" stroke="#5264b9"/>
+    </g>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="m0 0 6 3-6 3Z" fill="#5264b9"/>
+    </marker>
+    <g id="pass">
+      <use href="#batch" x="145"/><use href="#batch" x="279"/><use href="#batch" x="413"/>
+      <rect x="547" y="7" width="131" height="31" fill="#f2f4fc" stroke="#5264b9" stroke-dasharray="4 3"/>
+      <g fill="#2439a7" font-family="monospace" font-size="13" text-anchor="middle">
+        <text x="194" y="27">BATCH 1</text>
+        <text x="328" y="27">BATCH 2</text>
+        <text x="462" y="27">BATCH 3</text>
+        <text x="612" y="27">VALIDATE</text>
+      </g>
+      <g fill="none" stroke="#5264b9" stroke-width="1.4" marker-end="url(#arrow)">
+        <path d="M255 23h18"/><path d="M389 23h18"/><path d="M523 23h18"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#pass" y="23"/>
+  <use href="#pass" y="96"/>
+  <g fill="#2439a7" font-family="monospace" font-size="15">
+    <text x="28" y="50">EPOCH 1</text>
+    <text x="28" y="123">EPOCH 2</text>
+  </g>
+  <path d="M27 82h651" fill="none" stroke="#9ca8d7" stroke-dasharray="2 4"/>
+</svg>

@@ -2,6 +2,7 @@ import { WorkedExample, SelfCheck } from '../components.mjs'
 
 export const meta = {
   "slug": "pytorch",
+  "part": "pytorch",
   "title": "PyTorch fundamentals",
   "question": "How does a batch of data become an update to a model's weights?",
   "track": "Training → tensors → gradients",
@@ -10,6 +11,10 @@ export const meta = {
 }
 
 PyTorch connects the tensor operations you write in Python to the gradients that train a model. This chapter fits a line to synthetic data so you can inspect each part of the training loop without downloading a dataset or using a GPU.
+
+For more practice reading shapes and predicting how operations combine tensors, start with [Tensor fundamentals](pytorch-tensors.html).
+
+Use the [PyTorch Training Loop notebook](../index.html#notebook-pytorch-training-loop) to practice with batches, epoch counters, validation, and a saved checkpoint.
 
 ## Tensors, shapes, and devices
 
@@ -22,6 +27,8 @@ A tensor’s `dtype` controls how its values are represented. Here the features,
 PyTorch records differentiable operations involving trainable parameters during the forward pass. An `nn.Linear` layer registers a weight and bias, both trainable by default. The loss reduces the prediction errors to one scalar. Calling `loss.backward()` follows the recorded operations in reverse and uses the chain rule to compute the gradient of the loss with respect to each trainable parameter.
 
 The gradients accumulate in each parameter’s `.grad` field. Clear them with `optimizer.zero_grad()` before each batch if each batch should produce its own update. `optimizer.step()` then reads the new gradients and updates the parameters. The learning rate scales the update for the plain stochastic gradient descent used here.
+
+[Gradient fundamentals](pytorch-gradients.html) derives the updates by hand and checks them against autograd.
 
 <WorkedExample title="Calculate one weight update" formula="dL/dw = 2 × (prediction − target) × input">
 
@@ -79,7 +86,7 @@ Each backward pass adds its gradients to those already stored. The optimizer the
 
 - **Tensor.** An array with a shape, data type, and device.
 - **Gradient.** The derivative that measures how changing a parameter locally changes the loss.
-- **Batch.** The examples processed together in one forward pass.
-- **Epoch.** One pass through the training dataset.
+- **[Batch.](pytorch-batches.html)** The examples processed together in one forward pass.
+- **[Epoch.](pytorch-epochs.html)** One pass through the training dataset.
 
 <p className="source"><span className="eyebrow">PyTorch documentation</span><a href="https://pytorch.org/get-started/locally/">Installation</a> · <a href="https://docs.pytorch.org/tutorials/beginner/basics/quickstart_tutorial.html">Quickstart</a> · <a href="https://docs.pytorch.org/tutorials/beginner/basics/optimization_tutorial.html">Optimizing model parameters</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.autograd.grad_mode.inference_mode.html">Inference mode</a></p>

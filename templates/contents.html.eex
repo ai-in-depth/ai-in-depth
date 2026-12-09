@@ -9,14 +9,14 @@
     <dl class="book-stats">
       <div><dt>Published chapters</dt><dd><%= length(chapters) %></dd></div>
       <div><dt>Chapter words</dt><dd><%= Enum.sum(Enum.map(chapters, & &1["words"])) %></dd></div>
-      <div><dt>Parts</dt><dd><%= length(parts()) %></dd></div>
+      <div><dt>Parts</dt><dd><%= length(groups) %></dd></div>
       <div><dt>Interactive experiments</dt><dd><%= Enum.count(chapters, &(String.contains?(&1["html"], "data-lab=") or String.contains?(&1["html"], "data-ai-widget="))) %></dd></div>
     </dl>
   </header>
-  <%= for {{{name, summary}, group}, index} <- Enum.zip(parts(), [chapters]) |> Enum.with_index(1) do %>
+  <%= for {{_id, name, summary, group}, index} <- Enum.with_index(groups, 1) do %>
     <section class="catalog-part" id="part-<%= index %>">
-      <header><h2><span><%= number(index) %></span> <%= name %></h2><p><%= summary %></p></header>
-      <div class="preview-list"><%= for {item, pos} <- Enum.with_index(group, (index - 1) * 3 + 1) do %>
+      <header><h2><span><%= number(index) %></span> <%= name %></h2><%= if summary do %><p><%= summary %></p><% end %></header>
+      <div class="preview-list"><%= for {item, pos} <- group do %>
         <a class="preview" href="<%= item["slug"] %>.html">
           <span class="paper-mini" aria-hidden="true">
             <span class="mini-no">AI IN DEPTH / <%= number(pos) %></span>

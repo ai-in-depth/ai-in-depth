@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 166">
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+      <path d="m0 0 6 3-6 3Z" fill="#5264b9"/>
+    </marker>
+  </defs>
+  <g fill="none" stroke="#5264b9" stroke-width="1.5" marker-end="url(#arrow)">
+    <path d="M210 35h237"/>
+    <path d="M192 51v97"/>
+  </g>
+  <g fill="#41475c" font-family="monospace" font-size="14">
+    <text x="329" y="24" text-anchor="middle">AXIS 1 · FEATURES</text>
+    <text x="177" y="103" text-anchor="end">AXIS 0 · EXAMPLES</text>
+  </g>
+  <path d="M210 50 222 42h230l-12 8Z" fill="#eef0fc" stroke="#5264b9"/>
+  <path d="m440 50 12-8v96l-12 8Z" fill="#d7dffb" stroke="#5264b9"/>
+  <path d="M210 50h230v96H210Z" fill="#fafbff" stroke="#5264b9"/>
+  <path d="M210 82h230m-230 32h230M267.5 50v96m57.5-96v96m57.5-96v96"
+    fill="none" stroke="#9ca8d7"/>
+  <g fill="#2439a7" font-family="monospace" font-size="16" text-anchor="middle">
+    <text x="239" y="71">0</text><text x="296" y="71">1</text>
+    <text x="354" y="71">2</text><text x="411" y="71">3</text>
+    <text x="239" y="103">4</text><text x="296" y="103">5</text>
+    <text x="354" y="103">6</text><text x="411" y="103">7</text>
+    <text x="239" y="135">8</text><text x="296" y="135">9</text>
+    <text x="354" y="135">10</text><text x="411" y="135">11</text>
+  </g>
+  <text x="492" y="94" fill="#2439a7" font-family="monospace" font-size="19">shape = (3, 4)</text>
+  <text x="492" y="118" fill="#41475c" font-family="Georgia, serif" font-size="15">3 examples, 4 features each</text>
+</svg>
